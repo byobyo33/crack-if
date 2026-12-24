@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         크랙 IF 외전
 // @namespace    crack-if-side-story
-// @version      2.14.0
+// @version      2.15.0
 // @license      MIT
 // @description  본편 채팅은 그대로 두고, 조아메모리 노트와 내 프로필·유저노트를 읽어 IF 세계관(OOC)을 따로 써 줍니다
 // @match        https://crack.wrtn.ai/*
@@ -693,9 +693,16 @@ ${sources(f)}`;
     }
   }
 
-  /* OOC 속 user, char를 이 방의 이름으로 바꾼다. {{user}}, <char>처럼 감싼 것도 함께 바꾼다 */
-  const TOKEN = '(?:\\{\\{\\s*(?:K)\\s*\\}\\}|\\{\\s*(?:K)\\s*\\}|<\\s*(?:K)\\s*>|(?:K)(?![A-Za-z0-9_]))';
-  const tokenRe = (k, tail = '') => new RegExp('(^|[^A-Za-z0-9_])' + TOKEN.replace(/K/g, k) + tail, 'gi');
+  /* OOC 속 user, 유저, PC, char, 캐릭터, NPC 같은 말을 이 방의 이름으로 바꾼다. {{user}}, <char>처럼 감싼 것도 함께 바꾼다 */
+  const WORDS = {
+    user: ['user|persona|player|PC', '유저캐|유저|유캐|페르소나|플레이어|내캐', 'U'],
+    char: ['character|char', '캐릭터|챗캐|상대캐|상캐', 'C'],
+    NPC: ['NPC', '엔피씨', 'NPC'],
+  };
+  // 한글 낱말은 뒤에 조사가 오거나 낱말이 끝날 때만 바꾼다(유저노트, 캐릭터성은 그대로)
+  const AFTER = '(?=[^가-힣]|$|[의도]|에|만(?![들나])|한테|처럼|까지|부터|께|보다|마저|조차|밖에|인(?![가-힣])|들(?:[은이을과로의도만에께까끼]|[^가-힣]|$)|이?라(?:고|는|면)|(?:은|는|이|가|을|를|과|와|으로|로|이랑|랑)(?![가-힣])|(?:과|와)[의는도]|(?:으로|로)[서써는도]|은\\(|는\\(|이\\(|가\\(|을\\(|를\\(|과\\(|와\\()';
+  // 'NPC들과'처럼 붙은 '들'은 이름을 넣을 때 뺀다
+  const DEUL = '(들(?=[은이을과로의도만에께까끼]|[^가-힣]|$))?';
   const JOSA = '(은\\(는\\)|는\\(은\\)|이\\(가\\)|가\\(이\\)|을\\(를\\)|를\\(을\\)|과\\(와\\)|와\\(과\\)|\\(으\\)로|\\(이\\)랑|이?라(?:고|는|면)|(?:은|는|이|가|을|를|과|와|으로|로|이랑|랑)(?![가-힣])|(?:과|와)(?=[의는도])|(?:으로|로)(?=[서써는도]))?';
   const PAIRS = [['은', '는'], ['이', '가'], ['을', '를'], ['과', '와'], ['으로', '로'], ['이랑', '랑'], ['이라고', '라고'], ['이라는', '라는'], ['이라면', '라면']];
   function josaFor(name, j) {
@@ -707,13 +714,24 @@ ${sources(f)}`;
     const end = c % 28;
     return end && !(p[1] === '로' && end === 8) ? p[0] : p[1];
   }
-  const KEYS = ['user', 'char'];
-  const nameOf = k => (data.names?.[k] || '').trim();
-  const tokensIn = t => KEYS.filter(k => tokenRe(k).test(t));
-  const named = t => KEYS.reduce((x, k) => { const n = nameOf(k); return n ? x.replace(tokenRe(k, JOSA), (m, a, j) => a + n + (j ? josaFor(n, j) : '')) : x; }, t);
+  const LABEL = { user: '내 캐릭터', char: '상대', NPC: 'NPC' }, KEYS = Object.keys(LABEL);
+  const nameOf = k => (data.names?.[k] ?? (k === 'user' ? data.names?.PC : '') ?? '').trim();
+  // 이름 대신 쓴 말을 찾아 fn이 돌려준 것으로 바꾼다. 사이트 이용자나 컴퓨터를 뜻하는 말은 넘어간다
+  function swap(t, k, fn) {
+    const [en, ko, short] = WORDS[k], all = `(?:${en}|${ko}|${short})`;
+    const re = new RegExp(`(^|[^A-Za-z0-9_])(\\{\\{\\s*${all}\\s*\\}\\}|\\{\\s*${all}\\s*\\}|<\\s*${all}\\s*>|(?:${en})(?![A-Za-z0-9_])|(?:${ko})${AFTER})${DEUL}${JOSA}`, 'gi');
+    return t.replace(re, (m, a, w, d, j, at) => {
+      const bare = !/^[{<]/.test(w), kor = bare && /^[가-힣]/.test(w), rest = t.slice(at + a.length + w.length), front = t.slice(0, at + a.length);
+      if (kor && (/[가-힣]$/.test(front) || (k === 'user' && d) || /(?:다른|익명|일반|모든|여러|사이트|게시판|커뮤니티|커뮤|신규|탈퇴한?)\s*$/.test(front))) return m;
+      if (bare && /^\s?(?:노트|프로필|게임|버전|화면|모니터|챗|시트|붕괴|해석)|^방/.test(rest)) return m;
+      return a + fn(w, d || '', j || '');
+    });
+  }
+  const wordsIn = (t, k) => { const l = new Set(); swap(t, k, (w, d, j) => { l.add(w.replace(/[{}<>\s]/g, '')); return w + d + j; }); return [...l]; };
+  const named = t => KEYS.reduce((x, k) => { const n = nameOf(k); return n ? swap(x, k, (w, d, j) => n + (j ? josaFor(n, j) : '')) : x; }, t);
   const nameHtml = () => {
-    const l = tokensIn(draft.setting);
-    return !l.length ? '' : `<div class="nr">${l.map(k => `<label><span>${k}</span><input type="text" data-m="name" data-k="${k}" autocomplete="off" spellcheck="false" placeholder="${k === 'user' ? '내 캐릭터 이름' : '여러 명이면 쉼표로'}" value="${esc(nameOf(k))}"></label>`).join('')}</div><p class="h">OOC에 적힌 ${l.join(', ')} 자리에 적은 이름을 넣어서 써요. 비워 두면 그대로 보내요.</p>`;
+    const l = KEYS.map(k => [k, wordsIn(draft.setting, k)]).filter(x => x[1].length);
+    return !l.length ? '' : `<div class="nr">${l.map(([k]) => `<label><span>${LABEL[k]}</span><input type="text" data-m="name" data-k="${k}" autocomplete="off" spellcheck="false" placeholder="${k === 'user' ? '이름' : '여러 명이면 쉼표로'}" value="${esc(nameOf(k))}"></label>`).join('')}</div><p class="h">OOC에 적힌 ${esc(l.flatMap(x => x[1]).join(', '))} 자리에 적은 이름을 넣어서 써요. 비워 두면 그대로 보내요.</p>`;
   };
   function nameNow() {
     const e = root.querySelector('.names');
@@ -956,7 +974,7 @@ textarea,input[type=text],input[type=password]{display:block;width:100%;font:inh
 .use{border-top:1px solid var(--hair);padding-top:12px;margin-top:24px}
 .nr{display:grid;gap:8px;margin:12px 0 0}
 .f .nr label{flex:1;min-width:0;display:flex;align-items:center;gap:8px;margin:0;font-weight:400}
-.nr span{flex:none;width:36px;color:var(--sub)}
+.nr span{flex:none;width:64px;color:var(--sub)}
 .nr input{min-width:0}
 .k{color:var(--sub);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--line);min-height:36px;display:inline-flex;align-items:center}
 .k:hover{color:var(--ink)}
