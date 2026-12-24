@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         크랙 IF 외전
 // @namespace    crack-if-side-story
-// @version      2.9.0
+// @version      2.9.1
 // @license      MIT
 // @description  본편 채팅은 그대로 두고, 조아메모리 노트와 내 프로필·유저노트를 읽어 IF 세계관(OOC)을 따로 써 줍니다
 // @match        https://crack.wrtn.ai/*
@@ -9,6 +9,7 @@
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
+// @grant        GM_registerMenuCommand
 // @grant        GM.xmlHttpRequest
 // @grant        GM.getValue
 // @grant        GM.setValue
@@ -779,6 +780,7 @@ button:disabled{opacity:.5;cursor:default}
 svg{display:block}
 
 .tab{position:fixed;right:0;z-index:2147482000;background:var(--yel);border:1.5px solid var(--line);border-right:0;border-radius:8px 0 0 8px;padding:8px 8px 8px 12px;font-weight:700;touch-action:none;user-select:none;-webkit-user-select:none}
+.tab.fl{border-right:1.5px solid var(--line);border-radius:8px;padding:8px 12px}
 .w{position:fixed;right:16px;bottom:16px;z-index:2147482001;width:420px;max-width:calc(100vw - 32px);height:min(720px,calc(100dvh - 32px));display:flex;flex-direction:column;background:var(--paper);border:1.5px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:4px 4px 0 rgba(95,115,135,.25)}
 .w.big{width:1000px;height:calc(100dvh - 32px);right:max(16px,calc(50vw - 500px))}
 
@@ -1247,7 +1249,7 @@ ${MD_CSS}
     const [b, f] = screens[view]();
     const top = body.scrollTop, same = lastView === view + openId;
     nav.innerHTML = [['new', '새 IF'], ['list', '보관함'], ['conf', '설정']].map(([k, n]) => `<button role="tab" data-a="tab" data-v="${k}" aria-selected="${k === view || (k === 'list' && ['read', 'log', 'shot'].includes(view))}">${n}</button>`).join('');
-    body.innerHTML = b;
+    body.innerHTML = view === 'conf' ? b + '<div class="f"><span class="l">IF 버튼 위치</span><p class="h">창을 닫고 IF 버튼을 끌면 원하는 곳으로 옮겨져요.</p><button class="k" data-a="tabhome">처음 자리로 되돌리기</button></div>' : b;
     foot.innerHTML = busy ? `<span class="wait" role="status">${esc(busy)}…</span><button class="b" data-a="stop">멈추기</button>` : f;
     foot.hidden = !foot.innerHTML;
     fitFrames();
@@ -1332,6 +1334,7 @@ ${MD_CSS}
         toast(made.length > 1 ? `이미지 ${made.length}장으로 나눠 저장했어요.` : '이미지를 저장했어요.');
       });
     },
+    tabhome: () => { resetTab(); toast('IF 버튼을 처음 자리로 옮겼어요.'); },
     shotsave: () => saveShots(cur()),
   };
   win.addEventListener('click', e => {
@@ -1366,20 +1369,42 @@ ${MD_CSS}
     e.stopPropagation();
   });
 
-  // IF 버튼: 누르면 열고, 끌면 위아래로 옮긴다
-  let drag = null;
+  // IF 버튼: 누르면 열고, 끌면 아무 데로나 옮긴다. 터치 기기에서는 가장자리 제스처를 피해 안쪽에 띄운다
+  let drag = null, dropped = 0;
+  const touch = matchMedia('(pointer:coarse)').matches;
   const sizeWin = () => { win.classList.toggle('big', !!conf.big); $('[data-a=big]').setAttribute('aria-pressed', !!conf.big); };
-  const placeTab = () => { tab.style.top = Math.min(92, Math.max(4, conf.y)) + '%'; };
-  tab.addEventListener('pointerdown', e => { drag = { y: e.clientY, moved: false }; tab.setPointerCapture(e.pointerId); });
+  const placeTab = () => {
+    const W = document.documentElement.clientWidth || innerWidth, H = innerHeight;
+    let x = typeof conf.x === 'number' ? conf.x / 100 * W : touch ? 64 : 0;
+    x = Math.min(W - 64, Math.max(touch ? 24 : 0, x));
+    if (x < 12) x = 0;
+    tab.style.right = x + 'px';
+    tab.style.top = Math.min(H - 56, Math.max(8, conf.y / 100 * H)) + 'px';
+    tab.classList.toggle('fl', x > 0);
+  };
+  const resetTab = () => { delete conf.x; conf.y = 45; setJ('conf', conf); placeTab(); };
+  tab.addEventListener('pointerdown', e => {
+    const q = tab.getBoundingClientRect();
+    drag = { x: e.clientX, y: e.clientY, r: (document.documentElement.clientWidth || innerWidth) - q.right, t: q.top, moved: false };
+    try { tab.setPointerCapture(e.pointerId); } catch {}
+  });
   tab.addEventListener('pointermove', e => {
-    if (!drag || (!drag.moved && Math.abs(e.clientY - drag.y) < 6)) return;
-    drag.moved = true; conf.y = (e.clientY - 20) / innerHeight * 100; placeTab();
+    if (!drag || (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < (touch ? 10 : 6))) return;
+    drag.moved = true;
+    conf.x = Math.max(0, drag.r - (e.clientX - drag.x)) / (document.documentElement.clientWidth || innerWidth) * 100;
+    conf.y = Math.max(0, drag.t + e.clientY - drag.y) / innerHeight * 100;
+    placeTab();
   });
-  tab.addEventListener('pointercancel', () => { drag = null; });
-  tab.addEventListener('click', () => {
-    const moved = drag?.moved; drag = null;
-    if (moved) setJ('conf', conf); else show(!shown);
-  });
+  const drop = () => { if (drag?.moved) { dropped = Date.now(); setJ('conf', conf); } drag = null; };
+  tab.addEventListener('pointerup', drop);
+  tab.addEventListener('pointercancel', drop);
+  tab.addEventListener('click', () => { if (Date.now() - dropped > 300) show(!shown); });
+  addEventListener('resize', placeTab);
+  // 버튼이 안 눌릴 때 쓰는 템퍼몽키 메뉴
+  if (typeof GM_registerMenuCommand === 'function') {
+    GM_registerMenuCommand('IF 창 열기', () => { if (room) show(true); else alert('크랙 채팅방 안에서 열어 주세요.'); });
+    GM_registerMenuCommand('IF 버튼 처음 자리로', resetTab);
+  }
 
   async function syncRoom() {
     const id = chatId();
