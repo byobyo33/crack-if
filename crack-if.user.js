@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         크랙 IF 외전
 // @namespace    crack-if-side-story
-// @version      2.9.1
+// @version      2.12.1
 // @license      MIT
 // @description  본편 채팅은 그대로 두고, 조아메모리 노트와 내 프로필·유저노트를 읽어 IF 세계관(OOC)을 따로 써 줍니다
 // @match        https://crack.wrtn.ai/*
@@ -228,17 +228,36 @@
 
   const HTML_RULE = `
 # HTML 작성법
-- 화면 하나를 \`\`\`html 코드블록 하나에 넣는다.
-- HTML과 <style> 안의 CSS만으로 완성한다. 그림 자리는 CSS 도형, 글자, 이모지로 채운다.
-- 그 화면의 실제 구성 요소를 갖춘다. 게시판은 글 목록 정보, 닉네임, 작성 시각, 조회수, 추천수, 댓글, 대댓글을 넣는다. 단톡방은 방 이름, 말풍선, 보낸 시각, 안 읽은 사람 수를 넣는다.
-- 배치, 색, 글자 크기를 화면 종류와 시대에 맞게 디자인한다.
-- 가로 320px에서 900px까지 줄바꿈으로 맞춘다.
-- 접고 펼치는 부분은 <details>로 만든다.
-- 사이트와 앱 이름은 세계관에 맞게 새로 짓는다.
+## 기본
+- 화면 하나를 \`\`\`html 코드블록 하나에 넣는다. HTML과 <style> 안의 CSS만으로 완성한다.
+- 가로 320px에서 900px까지 줄바꿈으로 맞춘다. 접고 펼치는 부분은 <details>로 만든다.
 - 글 본문, 댓글, 말풍선은 말한 내용만 담은 요소에 data-who="글쓴이 이름"을 붙인다. 화면 제목이나 글 제목 요소에는 data-title을 붙인다.
-- 글쓴이마다 말투와 성향을 다르게 쓴다. 본편 인물이 쓴 글은 그 인물이 본편에서 말하는 방식을 따른다.
 - 이어 쓸 때 같은 화면이면 디자인을 그대로 두고 새로 올라온 내용을 보여 준다.
-- 분량은 태그를 뺀 글자로 센다.`;
+- 반복되는 모양은 class 하나로 묶어 CSS를 짧게 쓴다. 분량은 태그를 뺀 글자로 센다.
+
+## 디자인 정하기
+쓰기 전에 아래 네 가지를 속으로 정하고, 화면 전체를 거기에 맞춘다. 코드블록에는 완성된 화면만 넣는다.
+1. 화면의 주인: 누구의 기기, 계정, 문서인지. 여러 사람이 쓰는 곳이면 어떤 사람들이 모이는 곳인지
+2. 지금 상황: 화면의 주인이 방금 겪은 일과 감정
+3. 색과 글꼴: 주인의 성격, 직업, 취향, 세계관에서 고른 바탕색 하나와 강조색 하나, 글꼴 하나
+4. 주인공 자리: 이 화면에서 가장 먼저 보여야 할 내용 하나
+
+## 현실감
+- 화면 종류와 시대에 맞는 실제 서비스의 뼈대를 따른다. 위쪽 막대, 아이콘, 구역, 입력칸, 메뉴를 실제로 쓰는 자리에 놓는다.
+- 게시판은 닉네임, 작성 시각, 조회수, 추천수, 댓글, 대댓글을 넣는다. 단톡방은 방 이름, 말풍선, 보낸 시각, 안 읽은 사람 수를 넣는다.
+- 날짜, 요일, 시각, 개수는 사건 순서에 맞게 이어지게 쓴다.
+- 쓰던 흔적을 두 가지 이상 남긴다. 고친 글, 지운 글, 보내지 않은 글, 고정한 항목, 쌓인 알림, 끊긴 기록 가운데 상황에 맞는 것을 고른다.
+- 본문은 14px에서 16px, 보조 정보는 11px에서 13px로 쓴다. 여백은 4px의 배수로 맞춘다. 글자와 바탕의 명암 차이를 뚜렷하게 한다.
+- 아이콘은 선 굵기가 같은 인라인 SVG로 그린다. 사진 자리는 그 사진의 색과 구도를 CSS 그러데이션과 도형으로 표현하고 짧은 설명을 붙인다.
+- 사이트와 앱 이름은 세계관에 맞게 새로 짓는다.
+
+## 캐릭터성
+- 개인 화면은 주인이 직접 꾸미고 써 온 모습으로 만든다. 배경, 강조색, 프로필 그림, 닉네임, 상태 메시지, 상대를 저장한 이름, 고정한 항목, 정리하는 습관 가운데 세 가지 이상에서 주인의 성격이 보이게 한다.
+- 꾸미는 데 관심이 없는 인물은 기본 화면을 그대로 쓰게 하고, 저장한 내용과 고친 흔적에서 성격이 보이게 한다.
+- 여러 사람이 쓰는 화면은 그곳의 분위기에 맞게 만들고, 인물은 닉네임, 프로필, 글투, 반응으로 구분한다.
+- 주인이 숨기는 마음이 드러나는 자리를 화면 안에 하나 둔다. 설명을 붙이지 않고 기록의 내용과 순서로 보여 준다.
+- 주인공 자리는 크기, 여백, 강조색으로 돋보이게 하고, 나머지 구역은 바탕색 계열로 차분하게 둔다.
+- 글쓴이마다 말투와 성향을 다르게 쓴다. 본편 인물이 쓴 글은 그 인물이 본편에서 말하는 방식을 따른다.`;
   // 분석표가 있으면 쓸 때는 최근 10턴만 다시 보낸다
   function lastTurns(log, n) {
     const parts = String(log || '').split(/^(?=\[(?:유저|AI)\]$)/m);
@@ -413,12 +432,38 @@ ${sources(f)}`;
 
   /* ───────── AI 호출 ───────── */
 
+  /* 토큰과 비용. 단가는 100만 토큰당 달러(2026년 12월 공식 요금표) */
+  const WON = 1340;
+  function priceOf(prov, model, input) {
+    if (prov === 'gemini') return /4-hydrogen/.test(model) ? [1.5, 7.5] : /4-neon/.test(model) ? [3, 15] : /4-carbon/.test(model) ? [4, 20]
+      : /3\.8-flash$/.test(model) ? (Date.now() < Date.UTC(2027, 0, 1) ? [0.75, 3.75] : [1.5, 7.5]) : null;
+    if (prov === 'claude') return /opus-5-[56]/.test(model) ? [4, 20] : /sonnet-5/.test(model) ? [2, 10] : /haiku-5-5/.test(model) ? (input > 100000 ? [0.5, 2.5] : [0.1, 0.5]) : null;
+    if (prov === 'openrouter' && model.startsWith('google/')) return priceOf('gemini', model.slice(7), input);
+    return null;
+  }
+  const usdOf = (prov, model, a, b) => { const p = priceOf(prov, model, a); return p ? (a * p[0] + b * p[1]) / 1e6 : null; };
+  const calOf = (prov, model) => conf.cal?.[prov + ' ' + model] || {};
+  // 실제로 쓴 양을 기록하고, 다음 예상에 쓸 비율과 평균을 고쳐 둔다
+  function tally(u, prov, model, system, turns, light) {
+    if (!u || !(u.in > 0) || !(u.out >= 0)) return null;
+    const usd = typeof u.usd === 'number' ? u.usd : prov === 'chatgpt' ? null : usdOf(prov, model, u.in, u.out);
+    const len = system.length + turns.reduce((n, t) => n + t.text.length, 0), c = calOf(prov, model), k = light ? 'sheet' : 'scene';
+    const mix = (old, v) => old ? old * 0.5 + v * 0.5 : v;
+    conf.cal = { ...conf.cal, [prov + ' ' + model]: { ...c, rate: mix(c.rate, u.in / len), [k]: Math.round(mix(c[k], u.out)) } };
+    setJ('conf', conf);
+    return { in: u.in, out: u.out, usd, sub: prov === 'chatgpt' };
+  }
+  const plus = (a, b) => !b ? a : !a ? b : { in: a.in + b.in, out: a.out + b.out, usd: a.usd === null || b.usd === null ? null : a.usd + b.usd, sub: a.sub || b.sub };
+  const tok = n => n >= 10000 ? (n / 10000).toFixed(1).replace(/\.0$/, '') + '만' : n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + '천' : String(Math.round(n));
+  const won = usd => { const w = usd * WON; return w < 1 ? '1원 미만' : `약 ${w < 100 ? Math.round(w) : (Math.round(w / 10) * 10).toLocaleString('ko-KR')}원`; };
+  const useLine = u => `입력 ${tok(u.in)}, 출력 ${tok(u.out)} 토큰` + (u.sub ? '' : u.usd === null ? ', 요금을 모르는 모델' : `, ${won(u.usd)}`);
+
   async function askAI(system, turns, light = false) {
     if (conf.prov === 'chatgpt') return askGPT(system, turns, light);
     const key = (conf.keys[conf.prov] || '').trim();
     const model = (conf.models[conf.prov] || PROVIDERS[conf.prov].model).trim();
     if (!key) throw new Error('설정에서 API 키를 먼저 넣어 주세요.');
-    let text = '', cut = false, why = '';
+    let text = '', cut = false, why = '', use = null;
     if (conf.prov === 'gemini') {
       const r = await http('POST', `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
         { 'x-goog-api-key': key }, {
@@ -430,6 +475,8 @@ ${sources(f)}`;
       text = (c?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
       cut = c?.finishReason === 'MAX_TOKENS';
       why = r.promptFeedback?.blockReason || c?.finishReason || '';
+      const u = r.usageMetadata;
+      if (u) use = { in: u.promptTokenCount, out: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0) };
     } else if (conf.prov === 'claude') {
       const r = await http('POST', 'https://api.anthropic.com/v1/messages',
         { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
@@ -437,15 +484,17 @@ ${sources(f)}`;
       text = (r.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
       cut = r.stop_reason === 'max_tokens';
       why = r.stop_reason || '';
+      if (r.usage) use = { in: r.usage.input_tokens, out: r.usage.output_tokens };
     } else {
       const r = await http('POST', 'https://openrouter.ai/api/v1/chat/completions', { Authorization: 'Bearer ' + key },
         { model, max_tokens: 16000, messages: [{ role: 'system', content: system }, ...turns.map(t => ({ role: t.role, content: t.text }))] }, 300000, true);
       text = r.choices?.[0]?.message?.content || '';
       cut = r.choices?.[0]?.finish_reason === 'length';
       why = r.choices?.[0]?.finish_reason || '';
+      if (r.usage) use = { in: r.usage.prompt_tokens, out: r.usage.completion_tokens, usd: r.usage.cost };
     }
     if (!text.trim()) throw new Error(`AI가 빈 답을 보냈어요${why ? ` (${why})` : ''}. 설정 문구를 바꾸거나 다른 모델로 해 보세요.`);
-    return { text: text.trim(), cut };
+    return { text: text.trim(), cut, use: tally(use, conf.prov, model, system, turns, light) };
   }
 
   /* ───────── ChatGPT 구독 (OpenAI 공식 Sign in with ChatGPT) ───────── */
@@ -571,19 +620,19 @@ ${sources(f)}`;
         if (e.status === 400) { effort = {}; sse = await call(tk); } else if (e.status === 401) sse = await call(await gptToken(tk)); else throw e;
       }
     } catch (e) { throw Object.assign(new Error(gptWhy(e.code, e.status) || e.message), { stopped: e.stopped }); }
-    let text = '', end = '', code = '', refused = false;
+    let text = '', end = '', code = '', refused = false, use = null;
     for (const line of sse.split('\n')) {
       if (!line.startsWith('data:')) continue;
       let v;
       try { v = JSON.parse(line.slice(5)); } catch (e) { continue; }
       if (v.type === 'response.output_text.delta') text += v.delta || '';
       else if (v.type === 'response.refusal.delta') refused = true;
-      else if (/^(response\.(completed|incomplete|failed)|error)$/.test(v.type)) { end = v.type; code = v.response?.error?.code || v.response?.incomplete_details?.reason || v.code || v.error?.code || ''; }
+      else if (/^(response\.(completed|incomplete|failed)|error)$/.test(v.type)) { end = v.type; const u = v.response?.usage; if (u) use = { in: u.input_tokens, out: u.output_tokens }; code = v.response?.error?.code || v.response?.incomplete_details?.reason || v.code || v.error?.code || ''; }
     }
     const cut = end === 'response.incomplete' && code === 'max_output_tokens' && !!text.trim();
     if (end !== 'response.completed' && !cut) throw new Error(gptWhy(code) || `ChatGPT 답이 끝까지 오지 않았어요${code ? ` (${code})` : ''}. 다시 해 주세요.`);
     if (!text.trim()) throw new Error(refused ? 'ChatGPT가 이 내용은 쓰지 않겠다고 했어요. 설정 문구를 바꾸거나 다른 AI로 해 보세요.' : 'ChatGPT가 빈 답을 보냈어요. 다시 해 주세요.');
-    return { text: text.trim(), cut };
+    return { text: text.trim(), cut, use: tally(use, 'chatgpt', model, system, turns, light) };
   }
   const ready = () => conf.prov === 'chatgpt' ? !!gpt?.refresh : !!(conf.keys[conf.prov] || '').trim();
 
@@ -616,20 +665,62 @@ ${sources(f)}`;
 
   const hash = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36) + t.length; };
   // 읽은 자료가 그대로면 앞서 만든 분석표를 다시 쓴다
+  // 분석표는 본편이 10턴 나아갈 때까지 다시 쓴다. 최근 10턴은 쓸 때마다 따로 보내므로 빠지는 대화가 없다
+  const marksOf = log => String(log || '').split(/^(?=\[(?:유저|AI)\]$)/m).filter(x => x.trim()).map(x => (x.startsWith('[유저]') ? 'u' : 'a') + hash(x.trim()));
+  function sheetFresh(old, key, f, marks) {
+    if (!old?.text || old.key !== key) return false;
+    if (!marks.length) return !old.marks?.length;
+    let i = marks.length - 1;
+    while (i >= 0 && !(marks[i][0] === 'a' && old.marks?.includes(marks[i]))) i--;
+    if (i < 0) return false;
+    const gone = marks.slice(i + 1).filter(m => m[0] === 'u').length;
+    // 턴 수를 늘려 골랐거나 방 초반이라 자료가 적었으면 더 빨리 새로 분석한다
+    return gone < Math.min(10, Math.max(3, Math.ceil(old.turns / 2))) && f.base.turns - gone <= old.turns + 2;
+  }
+  const sheetKey = f => 'v8' + hash(JSON.stringify([f.base.me?.name, f.base.me?.info, f.base.me?.unote, f.cast, f.base.log ? !!f.base.note : f.base.note]));
   async function sheetFor(id, f) {
     const src = sources(f);
     if (!src) return '';
-    const key = 'v7' + hash(src), old = (id === room ? data : await loadRoom(id)).sheet;
-    if (old?.key === key) return old.text;
+    const marks = marksOf(f.base.log), key = sheetKey(f);
+    const old = (id === room ? data : await loadRoom(id)).sheet;
+    if (sheetFresh(old, key, f, marks)) return old.text;
     busy = '인물 성격을 파악하는 중이에요'; render();
     try {
-      const { text } = await askAI(sheetPrompt(f), [{ role: 'user', text: '분석표를 쓴다.' }], true);
-      await editRoom(id, x => { x.sheet = { key, text }; });
+      const { text, use } = await askAI(sheetPrompt(f), [{ role: 'user', text: '분석표를 쓴다.' }], true);
+      f.sum = plus(f.sum, use);
+      await editRoom(id, x => { x.sheet = { key, text, turns: f.base.turns, marks: marks.slice(-8) }; });
       return text;
     } catch (e) {
       if (e.stopped || /구독 사용량|키가 맞지|\(40[134]\)|\(429\)|로그인/.test(e.message)) throw e;
       return '';
     }
+  }
+
+  /* OOC 속 user, char를 이 방의 이름으로 바꾼다. {{user}}, <char>처럼 감싼 것도 함께 바꾼다 */
+  const TOKEN = '(?:\\{\\{\\s*(?:K)\\s*\\}\\}|\\{\\s*(?:K)\\s*\\}|<\\s*(?:K)\\s*>|(?:K)(?![A-Za-z0-9_]))';
+  const tokenRe = (k, tail = '') => new RegExp('(^|[^A-Za-z0-9_])' + TOKEN.replace(/K/g, k) + tail, 'gi');
+  const JOSA = '(은\\(는\\)|는\\(은\\)|이\\(가\\)|가\\(이\\)|을\\(를\\)|를\\(을\\)|과\\(와\\)|와\\(과\\)|\\(으\\)로|\\(이\\)랑|이?라(?:고|는|면)|(?:은|는|이|가|을|를|과|와|으로|로|이랑|랑)(?![가-힣])|(?:과|와)(?=[의는도])|(?:으로|로)(?=[서써는도]))?';
+  const PAIRS = [['은', '는'], ['이', '가'], ['을', '를'], ['과', '와'], ['으로', '로'], ['이랑', '랑'], ['이라고', '라고'], ['이라는', '라는'], ['이라면', '라면']];
+  function josaFor(name, j) {
+    const c = name.charCodeAt(name.length - 1) - 0xAC00, both = j.includes('(');
+    if (c < 0 || c > 11171) return j;
+    const w = both ? (j[0] === '(' ? j.replace(/[()]/g, '') : j.replace(/\(.*\)/, '')) : j;
+    const p = PAIRS.find(x => x.includes(w));
+    if (!p) return j;
+    const end = c % 28;
+    return end && !(p[1] === '로' && end === 8) ? p[0] : p[1];
+  }
+  const KEYS = ['user', 'char'];
+  const nameOf = k => (data.names?.[k] || '').trim();
+  const tokensIn = t => KEYS.filter(k => tokenRe(k).test(t));
+  const named = t => KEYS.reduce((x, k) => { const n = nameOf(k); return n ? x.replace(tokenRe(k, JOSA), (m, a, j) => a + n + (j ? josaFor(n, j) : '')) : x; }, t);
+  const nameHtml = () => {
+    const l = tokensIn(draft.setting);
+    return !l.length ? '' : `<div class="nr">${l.map(k => `<label><span>${k}</span><input type="text" data-m="name" data-k="${k}" autocomplete="off" spellcheck="false" placeholder="${k === 'user' ? '내 캐릭터 이름' : '여러 명이면 쉼표로'}" value="${esc(nameOf(k))}"></label>`).join('')}</div><p class="h">OOC에 적힌 ${l.join(', ')} 자리에 적은 이름을 넣어서 써요. 비워 두면 그대로 보내요.</p>`;
+  };
+  function nameNow() {
+    const e = root.querySelector('.names');
+    if (e && !e.contains(root.activeElement)) e.innerHTML = nameHtml();
   }
 
   const START = '외전의 첫 장면을 쓴다.';
@@ -639,17 +730,19 @@ ${sources(f)}`;
     const d = { ...draft, setting: draft.setting.trim() }, id = room;
     if (!d.setting) return toast('어떤 IF인지 먼저 적어 주세요.', true);
     if (!ready()) { view = 'conf'; render(); return toast(conf.prov === 'chatgpt' ? 'ChatGPT 로그인을 먼저 해 주세요.' : 'API 키를 먼저 넣어 주세요.', true); }
-    const cast = data.cast;
-    oocUsed(d.setting);
+    const cast = data.cast, raw = d.setting;
+    oocUsed(raw);
+    d.setting = named(raw);
     work('본편을 읽는 중이에요', async () => {
       const base = await readBase(id, d.useNote, Number(d.logs), d.useMe);
-      const f = { id: Date.now().toString(36), at: Date.now(), title: plain(d.setting.replace(/^\s*(?:#{1,6}|>|[-*+])\s+/gm, '').replace(/\s+/g, ' ')).trim().slice(0, 28), setting: d.setting, cast, base, turns: [] };
+      const f = { id: Date.now().toString(36), at: Date.now(), title: plain(d.setting.replace(/^\s*(?:#{1,6}|>|[-*+])\s+/gm, '').replace(/\s+/g, ' ')).trim().slice(0, 28), setting: d.setting, ...(raw !== d.setting && { raw }), cast, base, turns: [] };
       f.sheet = await sheetFor(id, f);
       busy = '외전을 쓰는 중이에요'; render();
       const r = await askAI(systemPrompt(f), turnsFor(f));
-      f.turns.push({ role: 'assistant', text: r.text });
+      f.turns.push({ role: 'assistant', text: r.text, use: r.use });
+      f.sum = plus(f.sum, r.use);
       await editRoom(id, x => x.ifs.unshift(f));
-      if (room === id) { openId = f.id; view = 'read'; reply = ''; draft = newDraft(); }
+      if (room === id) { openId = f.id; view = 'read'; reply = ''; draft = newDraft(); dropEst(); }
       if (r.cut) toast('글이 길어서 끝이 잘렸어요. 이어 쓰기를 눌러 주세요.', true);
       else if (base.meErr || base.me?.profErr) toast(base.meErr ? '크랙 프로필·유저노트를 못 읽어서 빼고 썼어요.' : '크랙 프로필을 못 읽어서 빼고 썼어요.', true);
       else if (d.useNote && !base.note) toast('이 방에서 조아메모리 노트를 못 찾아 최근 대화로만 썼어요.');
@@ -658,11 +751,14 @@ ${sources(f)}`;
   function goOn(text) {
     const f = cur(), id = room;
     if (!f) return;
-    const say = text.trim() || '바로 다음 장면을 이어서 쓴다.';
+    const say = named(text.trim()) || '바로 다음 장면을 이어서 쓴다.';
     work('이어서 쓰는 중이에요', async () => {
       const add = { role: 'user', text: say, auto: !text.trim() };
       const r = await askAI(systemPrompt(f), [...turnsFor(f), add]);
-      await editRoom(id, x => x.ifs.find(i => i.id === f.id)?.turns.push(add, { role: 'assistant', text: r.text }));
+      await editRoom(id, x => {
+        const i = x.ifs.find(y => y.id === f.id);
+        if (i) { i.turns.push(add, { role: 'assistant', text: r.text, use: r.use }); i.sum = plus(i.sum, r.use); }
+      });
       if (openId === f.id) { reply = ''; jump = true; }
       if (r.cut) toast('글이 길어서 끝이 잘렸어요. 한 번 더 이어 써 주세요.', true);
     });
@@ -672,12 +768,49 @@ ${sources(f)}`;
     if (!f) return;
     work('마지막 장면을 다시 쓰는 중이에요', async () => {
       const r = await askAI(systemPrompt(f), turnsFor(f).slice(0, -1));
+      let was;
       await editRoom(id, x => {
         const i = x.ifs.find(y => y.id === f.id);
-        if (i) i.turns[i.turns.length - 1] = { role: 'assistant', text: r.text };
+        if (i) { was = i.turns[i.turns.length - 1]; i.turns[i.turns.length - 1] = { role: 'assistant', text: r.text, use: r.use }; i.sum = plus(i.sum, r.use); }
       });
       if (openId === f.id) jump = true;
+      // 되돌리면 방금 쓴 것과 앞의 것을 맞바꾼다
+      const swap = () => editRoom(id, x => {
+        const i = x.ifs.find(y => y.id === f.id), n = i && was ? i.turns.findIndex(t => t.text === r.text && t.role === 'assistant') : -1;
+        if (n >= 0) i.turns[n] = was;
+      }).then(render);
+      if (r.cut) toast('글이 길어서 끝이 잘렸어요. 이어 쓰기를 눌러 주세요.', true, swap); else toast('장면을 다시 썼어요. 앞의 글이 나으면', false, swap, 15000);
     });
+  }
+
+  /* ───────── 쓰기 전 예상 ───────── */
+
+  let est = '', estSeq = 0;
+  const estHtml = () => `<button class="k" data-a="est">예상 토큰${conf.prov === 'chatgpt' ? '' : '과 비용'} 보기</button>${est ? `<p class="h" role="status">${est === '…' ? '본편을 읽고 계산하는 중이에요…' : esc(est)}</p>` : ''}`;
+  function setEst(v) {
+    est = v;
+    const e = root.querySelector('.est');
+    if (e) e.innerHTML = estHtml();
+  }
+  const dropEst = () => { estSeq++; if (est) setEst(''); };
+  async function estimate() {
+    if (est === '…') return;
+    const seq = ++estSeq;
+    const d = { ...draft, setting: named(draft.setting.trim()) }, id = room, prov = conf.prov;
+    const model = (conf.models[prov] || PROVIDERS[prov].model).trim(), small = prov === 'chatgpt' ? lightModel() : model;
+    setEst('…');
+    try {
+      const base = await readBase(id, d.useNote, Number(d.logs), d.useMe);
+      const f = { setting: d.setting, cast: data.cast, base, turns: [] };
+      const c = calOf(prov, model), c2 = calOf(prov, small), src = sources(f), old = (await loadRoom(id)).sheet;
+      const keep = src && sheetFresh(old, sheetKey(f), f, marksOf(base.log));
+      const all = { in: 0, out: 0, usd: 0, sub: prov === 'chatgpt' };
+      const add = (m, k, chars, out) => { const a = chars * (k.rate || 0.8); all.in += a; all.out += out; const u = usdOf(prov, m, a, out); all.usd = u === null || all.usd === null ? null : all.usd + u; };
+      if (src && !keep) add(small, c2, sheetPrompt(f).length, c2.sheet || 5000);
+      add(model, c, systemPrompt({ ...f, sheet: keep ? old.text : src ? '가'.repeat(4000) : '' }).length, c.scene || 7000);
+      if (seq !== estSeq) return;
+      setEst(`예상: ${useLine(all)}. ${!src ? '' : keep ? '인물 분석은 저번 것을 다시 써요.' : '인물 분석이 포함돼요.'} ${c.rate ? '저번에 실제로 쓴 양으로 계산했어요.' : '처음이라 많이 다를 수 있어요. 한 편 쓰고 나면 더 정확해져요.'}${prov === 'chatgpt' ? ' 구독 한도에서 나가고, 몇 퍼센트인지는 알 수 없어요.' : prov === 'gemini' && /hydrogen|3\.8-flash$/.test(model) ? ' 무료 키면 0원이에요.' : ''}`);
+    } catch (e) { if (seq === estSeq) { setEst(''); toast(e.message || '예상량을 계산하지 못했어요.', true); } }
   }
 
   /* ───────── 썼던 OOC ───────── */
@@ -722,10 +855,16 @@ ${sources(f)}`;
     return (mine ? mine[1] : got).trim();
   }
   async function scanOoc() {
-    const id = room, old = data.ifs.map(f => f.setting);
+    const id = room, old = data.ifs.map(f => f.raw || f.setting);
     let said = [];
-    try { said = (await readMessages(id, 1)).filter(m => roleOf(m) === 'user').map(m => oocIn(textOf(m))).filter(t => t.length > 3).reverse(); } catch (e) { /* 못 읽으면 보관함 것만 */ }
-    await oocFound([...old, ...said]);
+    try {
+      const msgs = await readMessages(id, 1);
+      if (id !== room) return;
+      said = msgs.filter(m => roleOf(m) === 'user').map(m => oocIn(textOf(m))).filter(t => t.length > 3).reverse();
+    } catch (e) { /* 못 읽으면 보관함 것만 */ }
+    // 이름을 넣어 보낸 것은 원래 OOC와 같은 것으로 본다
+    const used = new Set(oocs.list.map(t => flat(named(t))));
+    await oocFound([...old, ...said.filter(t => !used.has(flat(t)))]);
   }
 
   /* ───────── 크랙 입력창 ───────── */
@@ -737,7 +876,7 @@ ${sources(f)}`;
   }
   async function toInput() {
     if (!draft.setting.trim()) return toast('어떤 IF인지 먼저 적어 주세요.', true);
-    const t = oocText(draft), el = findInput();
+    const t = oocText({ ...draft, setting: named(draft.setting) }), el = findInput();
     oocUsed(draft.setting.trim());
     let ok = false;
     if (el) {
@@ -815,6 +954,13 @@ textarea,input[type=text],input[type=password]{display:block;width:100%;font:inh
 .row .ic{margin-right:-8px}
 .oocs .l{display:block;color:var(--sub);font-size:13px;line-height:20px;margin:16px 0 0}
 .oocs .t span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.est{margin:-12px 0 12px}
+.est .h{margin:0 0 8px}
+.use{border-top:1px solid var(--hair);padding-top:12px;margin-top:24px}
+.nr{display:grid;gap:8px;margin:12px 0 0}
+.f .nr label{flex:1;min-width:0;display:flex;align-items:center;gap:8px;margin:0;font-weight:400}
+.nr span{flex:none;width:36px;color:var(--sub)}
+.nr input{min-width:0}
 .k{color:var(--sub);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--line);min-height:36px;display:inline-flex;align-items:center}
 .k:hover{color:var(--ink)}
 
@@ -1158,12 +1304,16 @@ ${MD_CSS}
   const chips = (k, list, v) => `<div class="chips">${list.map(([a, n]) => `<button data-a="set" data-k="${k}" data-v="${a}" aria-pressed="${a === v}">${n}</button>`).join('')}</div>`;
 
   let undo = null;
-  function toast(m, bad, back) {
+  function toast(m, bad, back, ms) {
     undo = back || null;
     tst.innerHTML = esc(m) + (back ? ' <button data-a="undo">되돌리기</button>' : ''); tst.className = 'toast' + (bad ? ' bad' : ''); tst.hidden = false;
-    clearTimeout(toastT); toastT = setTimeout(() => { tst.hidden = true; }, bad ? 7000 : 4500);
+    clearTimeout(toastT); toastT = setTimeout(() => { tst.hidden = true; }, ms || (bad ? 7000 : 4500));
   }
 
+  const spent = f => {
+    const u = f.turns.filter(t => t.role === 'assistant').pop()?.use;
+    return !u || !f.sum ? '' : `<p class="h use">이번 장면: ${esc(useLine(u))}<br>이 IF 전체: ${esc(useLine(f.sum))}</p>`;
+  };
   const opt = (name, html) => `<div class="opt"><span class="l">${name}</span>${html}</div>`;
   // 접어 둔 채로도 뭘 읽는지 보이게 한 줄로 줄인다
   const refLine = () => [
@@ -1176,7 +1326,9 @@ ${MD_CSS}
     new: () => [`
       <div class="f"><label for="s">어떤 IF인가요?</label>
         <textarea id="s" data-m="setting" rows="6" placeholder="예: 둘 목격담이 올라온 회사 익명게시판">${esc(draft.setting)}</textarea>
+        <div class="names">${nameHtml()}</div>
         <div class="oocs">${oocHtml()}</div></div>
+      <div class="est">${estHtml()}</div>
       <details class="ref"${refOpen ? ' open' : ''}><summary><b>참고할 본편</b><span class="rv">${esc(refLine())}</span></summary><div class="in">
         <div class="f"><label class="ck"><input type="checkbox" data-m="useNote"${draft.useNote ? ' checked' : ''}>조아메모리 노트</label></div>
         <div class="f"><label class="ck"><input type="checkbox" data-m="useMe"${draft.useMe ? ' checked' : ''}>내 프로필·유저노트</label>
@@ -1196,8 +1348,8 @@ ${MD_CSS}
       if (!f) { view = 'list'; return screens.list(); }
       const from = [f.base.me && meLine(f.base.me), f.base.noteFrom && `조아메모리 ${f.base.noteFrom}`, f.base.turns && `최근 ${f.base.turns}턴`].filter(Boolean).join(', ');
       return [`<div class="top"><button class="k" data-a="tab" data-v="list">목록</button><span class="sp"></span><button class="k" data-a="log">이미지·로그</button><button class="k" data-a="redo"${busy ? ' disabled' : ''}>마지막 장면 다시 쓰기</button></div>
-        <details class="ttl"><summary><b>${esc(f.title)}</b></summary><div>${story(f.setting)}</div><p class="h">${from ? '읽은 것: ' + esc(from) : '읽은 것 없이 IF 설정만으로 썼어요'}</p>${f.sheet ? `<p class="stt"><b>AI가 파악한 인물</b></p><div>${story(f.sheet)}</div>` : ''}</details>
-        <div class="st">${f.turns.map(t => t.role === 'assistant' ? `<div class="sc">${scene(t.text)}</div>` : t.auto ? '' : `<div class="me">${story(t.text)}</div>`).join('')}</div>`,
+        <details class="ttl"><summary><b>${esc(f.title)}</b></summary><div>${story(f.setting)}</div><p class="h">${from ? '읽은 것: ' + esc(from) : '읽은 것 없이 IF 설정만으로 썼어요'}</p>${f.sheet ? `<p class="stt"><b>AI가 파악한 인물</b></p><div>${story(f.sheet)}</div><button class="k" data-a="resheet">다음 IF에서 새로 분석하기</button><p class="h">안 눌러도 본편이 10턴 나아가거나 프로필, 유저노트가 바뀌면 새로 분석해요.</p>` : ''}</details>
+        <div class="st">${f.turns.map(t => t.role === 'assistant' ? `<div class="sc">${scene(t.text)}</div>` : t.auto ? '' : `<div class="me">${story(t.text)}</div>`).join('')}</div>${spent(f)}`,
         `<textarea id="r" data-m="reply" aria-label="다음 전개" placeholder="다음 전개, 비워 두면 AI가 정해요">${esc(reply)}</textarea><button class="b p" data-a="on">이어 쓰기</button>`];
     },
     log: () => {
@@ -1243,13 +1395,22 @@ ${MD_CSS}
     },
   };
 
+  const TIPS = `<details><summary><b>알아 두면 좋은 점</b></summary><div class="in tips">${[
+    '한 방에서 처음 쓰는 IF는 인물 분석까지 해서 토큰을 더 써요. 같은 방에서 이어 쓰면 줄어요.',
+    '참고할 본편을 50턴으로 늘리면 더 정확해지고, 토큰도 그만큼 더 써요.',
+    '게시판이나 폰 화면은 꾸미는 코드 때문에 글만 있는 IF보다 토큰을 더 써요.',
+    '글과 디자인은 모델을 많이 타요. 평소에는 가벼운 모델, 아끼는 IF만 좋은 모델로 써 보세요.',
+    '마지막 장면을 다시 쓰면 지금 장면은 사라져요. 직후에 잠깐 뜨는 되돌리기를 누르면 돌아와요.',
+    '제작자가 숨긴 프롬프트는 못 읽어요. 턴이 쌓인 방일수록 캐릭터답게 나와요.',
+    '쓴 IF는 이 브라우저에만 저장돼요. 확프를 지우면 함께 사라져요.',
+  ].map(t => `<div class="li"><span>•</span><span>${t}</span></div>`).join('')}</div></details>`;
   let lastView = '', jump = false;
   function render() {
     if (!shown) return;
     const [b, f] = screens[view]();
     const top = body.scrollTop, same = lastView === view + openId;
     nav.innerHTML = [['new', '새 IF'], ['list', '보관함'], ['conf', '설정']].map(([k, n]) => `<button role="tab" data-a="tab" data-v="${k}" aria-selected="${k === view || (k === 'list' && ['read', 'log', 'shot'].includes(view))}">${n}</button>`).join('');
-    body.innerHTML = view === 'conf' ? b + '<div class="f"><span class="l">IF 버튼 위치</span><p class="h">창을 닫고 IF 버튼을 끌면 원하는 곳으로 옮겨져요.</p><button class="k" data-a="tabhome">처음 자리로 되돌리기</button></div>' : b;
+    body.innerHTML = view === 'conf' ? b + '<div class="f"><span class="l">IF 버튼 위치</span><p class="h">창을 닫고 IF 버튼을 끌면 원하는 곳으로 옮겨져요.</p><button class="k" data-a="tabhome">처음 자리로 되돌리기</button></div>' + TIPS : b;
     foot.innerHTML = busy ? `<span class="wait" role="status">${esc(busy)}…</span><button class="b" data-a="stop">멈추기</button>` : f;
     foot.hidden = !foot.innerHTML;
     fitFrames();
@@ -1294,6 +1455,7 @@ ${MD_CSS}
       }));
     },
     set: (v, k) => {
+      dropEst();
       if (k === 'prov') { conf.prov = v; setJ('conf', conf); } else draft[k] = v;
       if (k === 'logs') { conf.logs = v; setJ('conf', conf); }
       render();
@@ -1334,6 +1496,8 @@ ${MD_CSS}
         toast(made.length > 1 ? `이미지 ${made.length}장으로 나눠 저장했어요.` : '이미지를 저장했어요.');
       });
     },
+    resheet: () => { editRoom(room, x => { x.sheet = null; }).then(() => toast('다음에 새 IF를 쓸 때 인물을 새로 분석해요.')); },
+    est: () => estimate(),
     tabhome: () => { resetTab(); toast('IF 버튼을 처음 자리로 옮겼어요.'); },
     shotsave: () => saveShots(cur()),
   };
@@ -1351,16 +1515,25 @@ ${MD_CSS}
       if (!busy) foot.innerHTML = logFoot();
       return;
     }
+    if (k === 'name') {
+      dropEst();
+      data.names = { ...data.names, [e.target.dataset.k]: v };
+      const id = room, d = data;
+      clearTimeout(castT); castT = setTimeout(() => setJ('room:' + id, d), 400);
+      return;
+    }
     if (k === 'reply') reply = v;
     else if (k === 'gptBack') gptBack = v;
     else if (k === 'cast') {
+      dropEst();
       data.cast = v;
       const id = room, d = data;
       clearTimeout(castT); castT = setTimeout(() => setJ('room:' + id, d), 400);
     } else if (k === 'key') { conf.keys[conf.prov] = v.trim(); setJ('conf', conf); }
     else if (k === 'model') { conf.models[conf.prov] = v.trim(); setJ('conf', conf); }
-    else if (k) draft[k] = v;
+    else if (k) { draft[k] = v; dropEst(); }
     refNow();
+    if (k === 'setting') nameNow();
   });
   win.addEventListener('toggle', e => { if (e.target.matches('.ref')) refOpen = e.target.open; }, true);
   // 크랙 단축키가 이 창의 글자 입력을 가로채지 않게 한다
@@ -1410,7 +1583,7 @@ ${MD_CSS}
     const id = chatId();
     if (id === room) return;
     room = id; tab.hidden = !id || shown;
-    data = { cast: '', ifs: [] }; openId = null; reply = ''; if (['read', 'log', 'shot'].includes(view)) view = 'list'; shots = [];
+    data = { cast: '', ifs: [] }; dropEst(); openId = null; reply = ''; if (['read', 'log', 'shot'].includes(view)) view = 'list'; shots = [];
     if (!id) return show(false);
     const d = await loadRoom(id);
     if (room === id) { data = d; if (shown) { checkMe(); scanOoc(); } render(); }
