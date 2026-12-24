@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         크랙 IF 외전
 // @namespace    crack-if-side-story
-// @version      2.8.0
+// @version      2.9.0
 // @license      MIT
 // @description  본편 채팅은 그대로 두고, 조아메모리 노트와 내 프로필·유저노트를 읽어 IF 세계관(OOC)을 따로 써 줍니다
 // @match        https://crack.wrtn.ai/*
@@ -1025,9 +1025,38 @@ ${MD_CSS}
   const logPicked = f => logShown(f).filter(b => !picked.size || picked.has(b.i));
 
   /* 이미지: 틀 안에서 높이를 재고, 같은 내용을 SVG로 옮겨 캔버스에 찍는다 */
-  const IMG_W = 540, IMG_S = 2, IMG_PAD = 32, IMG_MAX = 2000;
+  const IMG_W = 540, IMG_PAD = 32;
+  // [배율, 한 장의 최대 세로]. 가로 540에 배율을 곱한 크기로 저장된다
+  const IMG_MODES = { tw: [2, 1024, '트위터용', '1080×2048 안으로 나눠서 저장해요. 트위터에서 덜 흐려져요.'], hi: [3, 2048, '고화질', '1620×6144 안으로 나눠서 저장해요. 보관하기 좋아요.'] };
+  const imgMode = () => IMG_MODES[conf.img] || IMG_MODES.tw;
+  // 긴 화면은 글줄, 말풍선, 그림을 피해 가장 넓은 빈틈에서 나눈다
+  function seams(d, h, max) {
+    if (h <= max) return [0, h];
+    const box = [], add = q => { if (q.height > 0 && q.width > 0) box.push([q.top, q.bottom]); };
+    const it = d.createTreeWalker(d.body, 4), rg = d.createRange();
+    while (it.nextNode()) if (it.currentNode.nodeValue.trim() && !it.currentNode.parentElement.closest('style')) { rg.selectNodeContents(it.currentNode); [...rg.getClientRects()].forEach(add); }
+    for (const e of d.body.querySelectorAll('*')) {
+      const q = e.getBoundingClientRect();
+      if (q.height > max * 0.3) continue;
+      const c = d.defaultView.getComputedStyle(e), solid = v => v !== 'transparent' && !/, 0\)$/.test(v);
+      if (/^(img|svg|table|button|input|canvas)$/i.test(e.tagName) || c.backgroundImage !== 'none' || solid(c.backgroundColor) || [c.borderTopWidth, c.borderBottomWidth].every(v => parseFloat(v) > 0)) add(q);
+    }
+    box.sort((a, b) => a[0] - b[0]);
+    const gaps = [];
+    let end = 0;
+    for (const [a, b] of box) { if (a > end) gaps.push([(a + end) / 2, a - end]); end = Math.max(end, b); }
+    const out = [0];
+    let y = 0;
+    while (h - y > max) {
+      const near = m => gaps.filter(g => g[0] > y + max * m && g[0] <= y + max);
+      const pick = near(0.6).sort((a, b) => b[1] - a[1])[0] || near(0.2).pop();
+      y = Math.floor(pick ? pick[0] : y + max);
+      out.push(y);
+    }
+    return [...out, h];
+  }
   const STORY_CSS = '<style>body{background:#fffefb;color:#2f3947;font-size:17px;line-height:32px;word-break:keep-all}p{margin:0;padding:0 0 16px}.nm{color:#3f6a86;font-size:15px;font-weight:700;line-height:1;margin-right:8px}.hd{font-weight:700}.tr{display:block;color:#5a6675;font-size:15px;line-height:28px}' + MD_CSS + '.bx{padding:0 0 16px}.bx>*{margin-bottom:0!important}.tb{overflow:visible}.tb table{width:100%}</style>';
-  async function snap(code, width) {
+  async function snap(code, width, max = 0) {
     const el = document.createElement('iframe');
     el.setAttribute('sandbox', 'allow-same-origin');
     el.style.cssText = `position:fixed;left:-10000px;top:0;width:${width}px;height:600px;border:0`;
@@ -1043,27 +1072,31 @@ ${MD_CSS}
       const cuts = [...d.querySelectorAll('[data-cut]')].map(e => Math.round(e.getBoundingClientRect().bottom));
       d.documentElement.style.cssText += `;overflow:visible;width:${w}px`;
       const xml = new XMLSerializer().serializeToString(d.documentElement).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '');
-      const k = width / w, S = Math.min(IMG_S, 15000 / (h * k));
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(width * S)}" height="${Math.round(h * k * S)}" viewBox="0 0 ${w} ${h}"><foreignObject x="0" y="0" width="${w}" height="${h}">${xml}</foreignObject></svg>`;
-      const img = new Image();
-      await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('이미지로 바꾸지 못했어요.')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
-      return { img, h: h * k, cuts };
+      const k = width / w, ys = max ? seams(d, h, max / k) : [0, h];
+      const cutsOut = [];
+      for (let i = 1; i < ys.length; i++) {
+        const y = ys[i - 1], ph = ys[i] - y, S = Math.min(imgMode()[0], 15000 / (ph * k));
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(width * S)}" height="${Math.round(ph * k * S)}" viewBox="0 ${y} ${w} ${ph}"><foreignObject x="0" y="0" width="${w}" height="${h}">${xml}</foreignObject></svg>`;
+        const img = new Image();
+        await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('이미지로 바꾸지 못했어요.')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+        cutsOut.push({ img, h: ph * k, cuts });
+      }
+      return cutsOut;
     } finally { el.remove(); }
   }
   async function makeShots(items) {
     const list = items.filter(b => b.k !== 'scene');
-    const pad = list.every(b => b.k === 'html') ? 0 : IMG_PAD, w = IMG_W - pad * 2;
+    const pad = list.every(b => b.k === 'html') ? 0 : IMG_PAD, w = IMG_W - pad * 2, [scale, tall] = imgMode(), room4 = tall - (pad ? pad * 2 - 16 : 0);
     // 찍을 조각들. 소설은 줄 경계(cuts)에서만 나눈다
     const parts = [];
     for (let i = 0; i < list.length;) {
       if (list[i].k === 'html') {
-        const s = await snap(list[i++].code, w);
-        parts.push({ ...s, y: 0, html: true });
+        for (const s of await snap(list[i++].code, w, room4 - (pad ? 20 : 0))) parts.push({ ...s, y: 0, html: true });
         continue;
       }
       const run = [];
       while (i < list.length && list[i].k !== 'html' && run.length < 25) run.push(list[i++]);
-      const s = await snap(STORY_CSS + run.map(b => b.box ? `<div data-cut class="bx">${b.html}</div>` : `<p data-cut${b.k === 'head' ? ' class="hd"' : ''}>${b.k === 'say' ? (b.name ? `<span class="nm">${esc(b.name)}</span>` : '') + talk(said(b)) : b.html || esc(b.text)}</p>`).join(''), w);
+      const [s] = await snap(STORY_CSS + run.map(b => b.box ? `<div data-cut class="bx">${b.html}</div>` : `<p data-cut${b.k === 'head' ? ' class="hd"' : ''}>${b.k === 'say' ? (b.name ? `<span class="nm">${esc(b.name)}</span>` : '') + talk(said(b)) : b.html || esc(b.text)}</p>`).join(''), w);
       let y = 0;
       for (const c of s.cuts) { parts.push({ img: s.img, full: s.h, y, h: c - y }); y = c; }
     }
@@ -1071,13 +1104,13 @@ ${MD_CSS}
     let page = [], h = 0;
     for (const p of parts) {
       const add = p.h + (p.html && pad ? 20 : 0);
-      if (page.length && h + add > IMG_MAX) { pages.push([page, h]); page = []; h = 0; }
+      if (page.length && h + add > room4) { pages.push([page, h]); page = []; h = 0; }
       page.push(p); h += add;
     }
     if (page.length) pages.push([page, h]);
     const out = [];
     for (const [ps, ph] of pages) {
-      const H = ph + (pad ? pad * 2 - 16 : 0), S = Math.min(IMG_S, 15000 / H), cv = document.createElement('canvas');
+      const H = ph + (pad ? pad * 2 - 16 : 0), S = Math.min(scale, 15000 / H), cv = document.createElement('canvas');
       cv.width = IMG_W * S; cv.height = Math.round(H * S);
       const cx = cv.getContext('2d');
       cx.fillStyle = '#fffefb'; cx.fillRect(0, 0, cv.width, cv.height);
@@ -1171,6 +1204,8 @@ ${MD_CSS}
       const l = logShown(f);
       return [`<div class="top"><button class="k" data-a="tab" data-v="read">돌아가기</button><span class="sp"></span><div class="chips">${[['all', '전체'], ['say', '대사만']].map(([k, n]) => `<button data-a="logonly" data-v="${k}" aria-pressed="${k === logOnly}">${n}</button>`).join('')}</div></div>
         <p class="h" style="margin:0 0 8px">저장할 부분을 고르세요. 안 고르면 전부 저장해요.</p>
+        <div class="chips">${Object.entries(IMG_MODES).map(([k, m]) => `<button data-a="imgmode" data-v="${k}" aria-pressed="${m === imgMode()}">${m[2]}</button>`).join('')}</div>
+        <p class="h" style="margin:4px 0 12px">${imgMode()[3]}</p>
         ${l.map(b => b.k === 'scene' ? `<p class="scn">${esc(b.text)}</p>` : `<label class="lg ${b.k}"><input type="checkbox" data-m="pick" data-i="${b.i}"${picked.has(b.i) ? ' checked' : ''}${b.k === 'html' ? ' aria-label="화면"' : ''}>${b.k === 'html' ? frame(b.code) : `<span>${b.k === 'say' && b.name ? `<span class="nm">${esc(b.name)}</span>` : ''}${b.k === 'say' ? talk(b.text) : b.html || esc(b.text)}</span>`}</label>`).join('') || '<p class="empty">뽑을 대사가 없어요.</p>'}`, l.length ? logFoot() : ''];
     },
     shot: () => {
@@ -1285,6 +1320,7 @@ ${MD_CSS}
     },
     log: () => { picked = new Set(); logOnly = 'all'; view = 'log'; render(); },
     logonly: v => { logOnly = v; picked = new Set(); render(); body.scrollTop = 0; },
+    imgmode: v => { conf.img = v; setJ('conf', conf); render(); },
     logcopy: () => copy(logText(cur(), logPicked(cur())), '로그를 복사했어요. 발췌함에 붙여 넣으면 돼요.'),
     shoot: () => {
       const f = cur(), id = room;
