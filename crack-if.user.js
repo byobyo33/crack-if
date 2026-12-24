@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         크랙 IF 외전
 // @namespace    crack-if-side-story
-// @version      2.7.0
+// @version      2.8.0
 // @license      MIT
 // @description  본편 채팅은 그대로 두고, 조아메모리 노트와 내 프로필·유저노트를 읽어 IF 세계관(OOC)을 따로 써 줍니다
 // @match        https://crack.wrtn.ai/*
@@ -20,6 +20,10 @@
 // @connect      api.openai.com
 // @run-at       document-idle
 // ==/UserScript==
+
+// 조아메모리(https://github.com/foru5g-cmyk/joahmemory) 제작자에게 허락을 받고 만든 연동 확프입니다.
+// 조아메모리가 저장한 노트를 읽기만 하며, 조아메모리 코드는 들어 있지 않습니다.
+
 (function () {
   'use strict';
   if (window.__CRACK_IF__) return;
@@ -35,6 +39,7 @@
     chatgpt: { name: 'ChatGPT 구독', model: '', list: [] },
   };
   const NOTE_MAX = 60000;
+  const MD_CSS = '.hh{font-weight:700}.h1{font-size:1.3em}.h2{font-size:1.18em}.h3{font-size:1.08em}.hr{border:0;border-top:1px solid #c9d3dc;margin:24px 0}.q{border-left:3px solid #a9c8dc;padding-left:14px;margin:0 0 16px}.q>:last-child{margin-bottom:0;padding-bottom:0}.cb{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef4f8;border-radius:8px;padding:12px 16px;margin:0 0 16px;font-size:.94em;line-height:1.7}.li{display:flex;gap:8px;margin:0 0 6px}.li>:first-child{flex:none;min-width:12px}.tb{overflow-x:auto;margin:0 0 16px}.tb table{border-collapse:collapse;font-size:.92em;line-height:1.6}.tb th,.tb td{border:1px solid #c9d3dc;padding:6px 12px;text-align:left;vertical-align:top}.tb th{background:#eef4f8;font-weight:700}code{background:#eef4f8;border-radius:4px;padding:1px 5px;font-family:inherit;font-size:.94em}em{font-style:italic}';
   const API = 'https://crack-api.wrtn.ai/crack-gen/v3/chats/';
   const PROF = 'https://crack-api.wrtn.ai/crack-api/profiles';
 
@@ -386,6 +391,7 @@ ${sources(f)}`;
     ? '본편은 대사를 원문과 한국어 번역으로 함께 적는다. IF에서도 유저 캐릭터를 포함한 모든 인물의 대사를 [본편 대사 표기]와 같은 언어, 같은 순서로 적는다. 한 줄에 하나씩 **이름**｜"원문 대사" 〔한국어 번역〕 형식으로 쓴다. [유저]가 본편에서 한국어로만 쳤어도 유저 캐릭터의 대사는 다른 인물과 똑같이 원문과 번역을 함께 적는다. 〔 〕 안의 한국어 번역에는 그 인물의 본편 말투, 어미, 호칭, 말버릇을 그대로 살린다. 게시판과 메신저 화면의 글은 그 화면을 쓰는 사람들의 언어로 쓴다.'
     : '대사는 한 줄에 하나씩 **이름**｜"대사" 형식으로 쓴다. 대사의 언어는 본편에서 그 인물이 쓰는 언어를 따른다. 본편 대사, 프로필, 유저노트 가운데 하나라도 외국어와 한국어 번역을 함께 적게 되어 있으면, 유저 캐릭터를 포함한 모든 인물의 대사를 **이름**｜"원문 대사" 〔한국어 번역〕 형식으로 쓴다.'} 지문은 대사와 다른 줄에 쓴다.
 - 분량 지시가 없으면 공백 포함 2500자에서 4000자 사이로 쓴다. 새로운 행동, 대사, 사건으로 분량을 채운다.
+- 이야기 부분에는 마크다운을 쓸 수 있다. 제목, 굵게, 기울임, 취소선, 인용, 목록, 표, 구분선, 코드 블록이 화면에 그려진다. 본편이나 [IF 설정]이 쓰는 마크다운은 같은 용도로 쓰고, 상태창, 편지, 쪽지, 목록은 알맞은 마크다운으로 쓴다. 평범한 지문은 꾸밈 없이 쓴다.
 - 한 번에 완결된 한 편을 쓴다.
 - 첫 글자부터 결과물만 출력한다.`,
       HTML_RULE,
@@ -636,7 +642,7 @@ ${sources(f)}`;
     oocUsed(d.setting);
     work('본편을 읽는 중이에요', async () => {
       const base = await readBase(id, d.useNote, Number(d.logs), d.useMe);
-      const f = { id: Date.now().toString(36), at: Date.now(), title: d.setting.replace(/\s+/g, ' ').slice(0, 28), setting: d.setting, cast, base, turns: [] };
+      const f = { id: Date.now().toString(36), at: Date.now(), title: plain(d.setting.replace(/^\s*(?:#{1,6}|>|[-*+])\s+/gm, '').replace(/\s+/g, ' ')).trim().slice(0, 28), setting: d.setting, cast, base, turns: [] };
       f.sheet = await sheetFor(id, f);
       busy = '외전을 쓰는 중이에요'; render();
       const r = await askAI(systemPrompt(f), turnsFor(f));
@@ -842,8 +848,12 @@ summary b{flex:none}
 .ttl .stt{margin-top:20px}
 .st{font-size:16px;line-height:30px}
 .st p{margin:0 0 16px}
-.st em{color:#4c6a80;font-style:normal}
+.st em{color:#4c6a80}
 .nm{color:#3f6a86;font-size:.875em;font-weight:700;margin-right:8px}
+${MD_CSS}
+.li+p,.li+.q,.li+.cb,.li+.tb{margin-top:16px!important}
+.lg .q,.lg .cb,.lg .tb,.lg .li,.me>:last-child{margin-bottom:0!important}
+.lg>span{min-width:0}.lg .q p{margin:0}
 .tr{display:block;color:var(--sub);font-size:.94em}
 .sc{scroll-margin-top:20px}
 .lg{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--hair);cursor:pointer}
@@ -854,7 +864,7 @@ summary b{flex:none}
 .lg.nar{color:var(--sub)}
 .lg.head{font-weight:700}
 .lg:has(:checked){background:#fbf3cf;box-shadow:-8px 0 0 #fbf3cf,8px 0 0 #fbf3cf;color:var(--ink)}
-.me{border-left:3px solid var(--sky);padding:0 0 0 12px;margin:24px 0;color:var(--sub);line-height:26px;white-space:pre-wrap}
+.me{border-left:3px solid var(--sky);padding:0 0 0 12px;margin:24px 0;color:var(--sub);line-height:26px}
 .fr{display:block;width:100%;border:1px solid var(--line);border-radius:8px;background:#fff;margin:0 0 20px}
 
 .go{flex:none;display:flex;align-items:flex-end;gap:8px;padding:12px 20px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--hair)}
@@ -885,19 +895,65 @@ summary b{flex:none}
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const SAY = /^\*\*([^*\n]{1,40}?)\*\*\s*[｜|]\s*(.+)$/;
-  const inline = t => esc(t).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+  /* 마크다운: 제목, 굵게, 기울임, 취소선, 인용, 목록, 표, 구분선, 코드 */
+  const inline = t => String(t).split(/(`[^`\n]+`)/).map((x, i) => i % 2 ? `<code>${esc(x.slice(1, -1))}</code>`
+    : esc(x.replace(/\\([*~`#>|_-])/g, (m, c) => `\u0001${c.charCodeAt(0)}\u0002`))
+      .replace(/!?\[([^\]\n]+)\]\(https?:[^)\s]*\)/g, '$1')
+      .replace(/\*\*\*(?=\S)(.+?)\*\*\*/g, '<b><em>$1</em></b>')
+      .replace(/\*\*(?=\S)(.+?)\*\*/g, '<b>$1</b>')
+      .replace(/\*(?!\s)([^*\n]*[^*\s])\*/g, '<em>$1</em>')
+      .replace(/~~(?=\S)(.+?)~~/g, '<s>$1</s>')
+      .replace(/&lt;br\s*\/?&gt;/gi, '<br>')
+      .replace(/\u0001(\d+)\u0002/g, '&#$1;')).join('');
+  const plain = t => { const e = document.createElement('i'); e.innerHTML = inline(t).replace(/<br>/g, ' '); return e.textContent; };
   const talk = t => { const m = t.match(/^(.*?\S)\s*〔([^〕]+)〕\s*$/); return m ? `${inline(m[1])}<span class="tr">${inline(m[2])}</span>` : inline(t); };
-  const story = t => t.split(/\n{2,}/).map(p => {
-    const out = [];
-    let buf = [];
-    const flush = () => { if (buf.length) out.push(`<p>${buf.map(inline).join('<br>')}</p>`); buf = []; };
-    for (const l of p.split('\n')) {
-      const m = l.trim().match(SAY);
-      if (m) { flush(); out.push(`<p><span class="nm">${esc(m[1])}</span>${talk(m[2])}</p>`); } else if (l.trim()) buf.push(l);
+  const LI = /^(\s*)([-*+]|\d{1,3}[.)])\s+(\S.*)$/;
+  const cells = l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+  function parse(t) {
+    const L = String(t).split('\n'), out = [];
+    let buf = [], deep = [];
+    const flush = () => { if (buf.length) out.push({ t: 'p', lines: buf }); buf = []; };
+    const put = b => { flush(); out.push(b); };
+    for (let i = 0; i < L.length; i++) {
+      const l = L[i].trimEnd(), x = l.trim();
+      let m;
+      if (!x) { flush(); continue; }
+      if (!LI.test(l)) deep = [];
+      if ((m = x.match(/^(```+|~~~+)\s*([^`\s]*)[^`]*$/))) {
+        const code = [];
+        while (++i < L.length && !L[i].trim().startsWith(m[1])) code.push(L[i]);
+        if (/^(md|markdown)$/i.test(m[2])) { flush(); out.push(...parse(code.join('\n'))); } else if (code.join('').trim()) put({ t: 'pre', text: code.join('\n') });
+      } else if ((m = x.match(SAY))) put({ t: 'say', name: m[1], text: m[2] });
+      else if (/^(?:([-*_])\s*)(?:\1\s*){2,}$|^[─━]{3,}$/.test(x)) put({ t: 'hr' });
+      else if ((m = x.match(/^(#{1,6})\s+(.+?)(?:\s+#+)?$/))) put({ t: 'h', n: m[1].length, text: m[2] });
+      else if (x[0] === '>') {
+        const q = [x];
+        while (i + 1 < L.length && L[i + 1].trim()[0] === '>') q.push(L[++i].trim());
+        put({ t: 'q', in: parse(q.map(v => v.replace(/^>\s?/, '')).join('\n')) });
+      } else if (x.includes('|') && /^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$/.test((L[i + 1] || '').trim()) && L[i + 1].includes('|')) {
+        const rows = [cells(x)];
+        i++;
+        while (i + 1 < L.length && L[i + 1].trim() && L[i + 1].includes('|')) rows.push(cells(L[++i]));
+        put({ t: 'tb', rows });
+      } else if ((m = l.match(LI))) {
+        const w = m[1].replace(/\t/g, '  ').length;
+        while (deep.length && deep[deep.length - 1] >= w) deep.pop();
+        deep.push(w);
+        put({ t: 'li', d: deep.length - 1, mark: /\d/.test(m[2]) ? m[2] : '•', text: m[3].replace(/^\[ \]\s/, '☐ ').replace(/^\[x\]\s/i, '☑ ') });
+      } else buf.push(l);
     }
     flush();
-    return out.join('');
-  }).join('');
+    return out;
+  }
+  const draw = b => b.t === 'say' ? `<p><span class="nm">${esc(b.name)}</span>${talk(b.text)}</p>`
+    : b.t === 'p' ? `<p>${b.lines.map(inline).join('<br>')}</p>`
+    : b.t === 'h' ? `<p class="hh h${Math.min(b.n, 4)}">${inline(b.text)}</p>`
+    : b.t === 'hr' ? '<hr class="hr">'
+    : b.t === 'q' ? `<div class="q">${b.in.map(draw).join('')}</div>`
+    : b.t === 'pre' ? `<div class="cb">${esc(b.text)}</div>`
+    : b.t === 'li' ? `<div class="li" style="margin-left:${b.d * 20}px"><span>${esc(b.mark)}</span><span>${inline(b.text)}</span></div>`
+    : `<div class="tb"><table>${b.rows.map((r, i) => `<tr>${r.map(c => i ? `<td>${inline(c)}</td>` : `<th>${inline(c)}</th>`).join('')}</tr>`).join('')}</table></div>`;
+  const story = t => parse(t).map(draw).join('');
   // AI가 쓴 HTML은 스크립트와 외부 접속이 막힌 틀 안에서만 그린다
   const heights = new Map();
   const FRAME_HEAD = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:"><meta name="viewport" content="width=device-width"><style>html{overflow-x:auto;overflow-y:hidden}body{margin:0;overflow-wrap:anywhere;font-family:SUIT,Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}*{box-sizing:border-box}</style>';
@@ -933,14 +989,20 @@ summary b{flex:none}
     walk(doc.body);
     return out;
   }
-  function storyLog(t) {
-    return t.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
-      const m = l.match(SAY);
-      if (m) return { k: 'say', name: one(m[1]).replace(/[｜|:：]/g, ' ').trim(), text: one(m[2]).replace(/^["“](.*?)["”]$/, '$1') };
-      const q = l.match(/^["“]([^"“”]+)["”]$/);
-      return q ? { k: 'say', name: '', text: one(q[1]) } : { k: 'nar', text: one(l.replace(/^#{1,6}\s*/, '').replace(/\*+/g, '')) };
-    }).filter(b => b.text);
-  }
+  const hasSay = l => l.some(b => b.t === 'say' || (b.t === 'q' && hasSay(b.in)));
+  const mdText = b => b.t === 'p' ? b.lines.map(plain).join('\n') : b.t === 'pre' ? b.text : b.t === 'tb' ? b.rows.map(r => r.map(plain).join(' / ')).join('\n')
+    : b.t === 'q' ? b.in.map(mdText).filter(Boolean).join('\n') : b.t === 'li' ? `${b.mark} ${plain(b.text)}` : b.t === 'hr' ? '' : plain(b.text);
+  const toLog = l => l.flatMap(b => {
+    if (b.t === 'say') return [{ k: 'say', name: one(b.name).replace(/[｜|:：]/g, ' ').trim(), text: one(b.text).replace(/^["“](.*?)["”]$/, '$1') }];
+    if (b.t === 'p') return b.lines.map(x => {
+      const q = x.trim().match(/^["“]([^"“”]+)["”]$/);
+      return q ? { k: 'say', name: '', text: one(q[1]) } : { k: 'nar', text: one(plain(x)), html: inline(x.trim()) };
+    });
+    if (b.t === 'h') return [{ k: 'head', text: one(plain(b.text)), html: inline(b.text) }];
+    if (b.t === 'q' && hasSay(b.in)) return toLog(b.in);
+    return [{ k: 'nar', text: mdText(b), html: draw(b), box: true }];
+  });
+  const storyLog = t => toLog(parse(t)).filter(b => b.text);
   function logOf(f) {
     const scenes = f.turns.filter(t => t.role === 'assistant');
     return scenes.flatMap((t, i) => [
@@ -964,7 +1026,7 @@ summary b{flex:none}
 
   /* 이미지: 틀 안에서 높이를 재고, 같은 내용을 SVG로 옮겨 캔버스에 찍는다 */
   const IMG_W = 540, IMG_S = 2, IMG_PAD = 32, IMG_MAX = 2000;
-  const STORY_CSS = '<style>body{background:#fffefb;color:#2f3947;font-size:17px;line-height:32px;word-break:keep-all}p{margin:0;padding:0 0 16px}.nm{color:#3f6a86;font-size:15px;font-weight:700;line-height:1;margin-right:8px}.hd{font-weight:700}.tr{display:block;color:#5a6675;font-size:15px;line-height:28px}</style>';
+  const STORY_CSS = '<style>body{background:#fffefb;color:#2f3947;font-size:17px;line-height:32px;word-break:keep-all}p{margin:0;padding:0 0 16px}.nm{color:#3f6a86;font-size:15px;font-weight:700;line-height:1;margin-right:8px}.hd{font-weight:700}.tr{display:block;color:#5a6675;font-size:15px;line-height:28px}' + MD_CSS + '.bx{padding:0 0 16px}.bx>*{margin-bottom:0!important}.tb{overflow:visible}.tb table{width:100%}</style>';
   async function snap(code, width) {
     const el = document.createElement('iframe');
     el.setAttribute('sandbox', 'allow-same-origin');
@@ -1001,7 +1063,7 @@ summary b{flex:none}
       }
       const run = [];
       while (i < list.length && list[i].k !== 'html' && run.length < 25) run.push(list[i++]);
-      const s = await snap(STORY_CSS + run.map(b => `<p data-cut${b.k === 'head' ? ' class="hd"' : ''}>${b.k === 'say' ? (b.name ? `<span class="nm">${esc(b.name)}</span>` : '') + talk(said(b)) : esc(b.text)}</p>`).join(''), w);
+      const s = await snap(STORY_CSS + run.map(b => b.box ? `<div data-cut class="bx">${b.html}</div>` : `<p data-cut${b.k === 'head' ? ' class="hd"' : ''}>${b.k === 'say' ? (b.name ? `<span class="nm">${esc(b.name)}</span>` : '') + talk(said(b)) : b.html || esc(b.text)}</p>`).join(''), w);
       let y = 0;
       for (const c of s.cuts) { parts.push({ img: s.img, full: s.h, y, h: c - y }); y = c; }
     }
@@ -1099,8 +1161,8 @@ summary b{flex:none}
       if (!f) { view = 'list'; return screens.list(); }
       const from = [f.base.me && meLine(f.base.me), f.base.noteFrom && `조아메모리 ${f.base.noteFrom}`, f.base.turns && `최근 ${f.base.turns}턴`].filter(Boolean).join(', ');
       return [`<div class="top"><button class="k" data-a="tab" data-v="list">목록</button><span class="sp"></span><button class="k" data-a="log">이미지·로그</button><button class="k" data-a="redo"${busy ? ' disabled' : ''}>마지막 장면 다시 쓰기</button></div>
-        <details class="ttl"><summary><b>${esc(f.title)}</b></summary><p>${esc(f.setting)}</p><p class="h">${from ? '읽은 것: ' + esc(from) : '읽은 것 없이 IF 설정만으로 썼어요'}</p>${f.sheet ? `<p class="stt"><b>AI가 파악한 인물</b></p><p>${esc(f.sheet.replace(/^#+\s*/gm, '').replace(/\*\*/g, ''))}</p>` : ''}</details>
-        <div class="st">${f.turns.map(t => t.role === 'assistant' ? `<div class="sc">${scene(t.text)}</div>` : t.auto ? '' : `<div class="me">${esc(t.text)}</div>`).join('')}</div>`,
+        <details class="ttl"><summary><b>${esc(f.title)}</b></summary><div>${story(f.setting)}</div><p class="h">${from ? '읽은 것: ' + esc(from) : '읽은 것 없이 IF 설정만으로 썼어요'}</p>${f.sheet ? `<p class="stt"><b>AI가 파악한 인물</b></p><div>${story(f.sheet)}</div>` : ''}</details>
+        <div class="st">${f.turns.map(t => t.role === 'assistant' ? `<div class="sc">${scene(t.text)}</div>` : t.auto ? '' : `<div class="me">${story(t.text)}</div>`).join('')}</div>`,
         `<textarea id="r" data-m="reply" aria-label="다음 전개" placeholder="다음 전개, 비워 두면 AI가 정해요">${esc(reply)}</textarea><button class="b p" data-a="on">이어 쓰기</button>`];
     },
     log: () => {
@@ -1109,7 +1171,7 @@ summary b{flex:none}
       const l = logShown(f);
       return [`<div class="top"><button class="k" data-a="tab" data-v="read">돌아가기</button><span class="sp"></span><div class="chips">${[['all', '전체'], ['say', '대사만']].map(([k, n]) => `<button data-a="logonly" data-v="${k}" aria-pressed="${k === logOnly}">${n}</button>`).join('')}</div></div>
         <p class="h" style="margin:0 0 8px">저장할 부분을 고르세요. 안 고르면 전부 저장해요.</p>
-        ${l.map(b => b.k === 'scene' ? `<p class="scn">${esc(b.text)}</p>` : `<label class="lg ${b.k}"><input type="checkbox" data-m="pick" data-i="${b.i}"${picked.has(b.i) ? ' checked' : ''}${b.k === 'html' ? ' aria-label="화면"' : ''}>${b.k === 'html' ? frame(b.code) : `<span>${b.k === 'say' && b.name ? `<span class="nm">${esc(b.name)}</span>` : ''}${b.k === 'say' ? talk(b.text) : esc(b.text)}</span>`}</label>`).join('') || '<p class="empty">뽑을 대사가 없어요.</p>'}`, l.length ? logFoot() : ''];
+        ${l.map(b => b.k === 'scene' ? `<p class="scn">${esc(b.text)}</p>` : `<label class="lg ${b.k}"><input type="checkbox" data-m="pick" data-i="${b.i}"${picked.has(b.i) ? ' checked' : ''}${b.k === 'html' ? ' aria-label="화면"' : ''}>${b.k === 'html' ? frame(b.code) : `<span>${b.k === 'say' && b.name ? `<span class="nm">${esc(b.name)}</span>` : ''}${b.k === 'say' ? talk(b.text) : b.html || esc(b.text)}</span>`}</label>`).join('') || '<p class="empty">뽑을 대사가 없어요.</p>'}`, l.length ? logFoot() : ''];
     },
     shot: () => {
       if (!cur() || !shots.length) { view = 'list'; return screens.list(); }
