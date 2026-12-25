@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         크랙 IF 외전
 // @namespace    crack-if-side-story
-// @version      2.18.1
+// @version      2.21.0
 // @license      MIT
 // @description  본편 채팅은 그대로 두고, 조아메모리 노트와 내 프로필·유저노트를 읽어 IF 세계관(OOC)을 따로 써 줍니다
 // @match        https://crack.wrtn.ai/*
@@ -11,10 +11,12 @@
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
 // @grant        GM_getResourceURL
+// @grant        GM_listValues
 // @grant        GM.xmlHttpRequest
 // @grant        GM.getValue
 // @grant        GM.setValue
 // @grant        GM.getResourceUrl
+// @grant        GM.listValues
 // @resource     pen https://cdn.jsdelivr.net/npm/@fontsource/nanum-pen-script@5.3.1/files/nanum-pen-script-korean-400-normal.woff2
 // @resource     round https://cdn.jsdelivr.net/npm/@fontsource/gaegu@5.3.1/files/gaegu-korean-400-normal.woff2
 // @connect      crack-api.wrtn.ai
@@ -236,9 +238,12 @@
 - 화면 하나를 \`\`\`html 코드블록 하나에 넣는다. HTML과 <style> 안의 CSS만으로 완성한다.
 - 가로 320px에서 900px까지 줄바꿈으로 맞춘다. 접고 펼치는 부분은 <details>로 만든다.
 - 글 본문, 댓글, 말풍선은 말한 내용만 담은 요소에 data-who="글쓴이 이름"을 붙인다. 화면 제목이나 글 제목 요소에는 data-title을 붙인다.
-- 화면은 읽는 사람 앞에서 한 조각씩 나타난다. HTML에 적는 순서를 나타나는 순서와 같게 둔다. data-who가 붙은 글은 저절로 하나씩 올라온다. 손으로 쓰거나 타자로 치는 글은 문단마다 data-step="글"을 붙이고, 하나씩 뜨는 알림과 기록은 항목마다 data-step="알림"을 붙인다. 나타나는 효과는 이 표시만으로 완성된다.
+- 화면은 완성된 모습으로 보여 주는 것을 기본으로 한다. 지난 대화, 이미 올라온 글, 다 쓴 편지, 기록, 기사, 문서가 여기에 들어간다.
+- 장면 속에서 지금 이 순간 글이 올라오거나 써지고 있고, 그 과정을 지켜보는 것이 재미인 화면에만 움직임을 넣는다. 새로 나타나는 글만 감싸는 요소에 data-live를 붙이고, 그 전부터 있던 글은 바깥에 둔다. [IF 설정]이 실시간을 요청하면 붙인다.
+- data-live 안의 글은 HTML에 적힌 순서대로 하나씩 나타난다. 메시지와 댓글은 data-who만으로 충분하다. 인물이 지금 쓰고 있는 글은 문단마다 data-step="글", 막 뜨는 알림은 항목마다 data-step="알림"을 붙인다. 나타나는 효과는 이 표시만으로 완성된다.
+- 움직이는 화면 가운데 기기가 실제로 울릴 상황이면 data-live를 붙인 요소에 data-sound="기기 주인 이름"을 함께 붙인다. 주인이 보낸 글은 소리 없이 올라온다. 게시판, SNS, 편지는 소리 없이 둔다.
 - 이어 쓸 때 같은 화면이면 디자인을 그대로 두고 새로 올라온 내용을 보여 준다.
-- 반복되는 모양은 class 하나로 묶어 CSS를 짧게 쓴다. 분량은 태그를 뺀 글자로 센다.
+- 반복되는 모양은 class 하나로 묶는다. <style>은 3000자 안에서 쓰고, SVG 아이콘은 한 화면에 다섯 개까지 그린다. 분량은 태그를 뺀 글자로 센다.
 
 ## 디자인 정하기
 쓰기 전에 아래 네 가지를 속으로 정하고, 화면 전체를 거기에 맞춘다. 코드블록에는 완성된 화면만 넣는다.
@@ -271,11 +276,27 @@
     while (i > 0 && k < n) if (parts[--i].startsWith('[유저]')) k++;
     return parts.slice(i).join('').trim();
   }
-  const sources = (f, log = f.base.log) => [
+  // 분석표가 있으면 긴 기억 노트는 추려서 보낸다: 제목 줄, 앞부분, IF 설정과 겹치는 줄, 최근 줄
+  const NOTE_KEEP = 15000;
+  function pickNote(note, setting) {
+    if (!note || note.length <= NOTE_KEEP) return note;
+    const words = [...new Set((String(setting).match(/[가-힣]{2,}|[A-Za-z]{3,}/g) || []).map(w => /[가-힣]/.test(w) ? w.slice(0, 2) : w.toLowerCase()))];
+    const L = note.split('\n'), keep = new Set();
+    let left = NOTE_KEEP;
+    const take = (i, room) => { if (keep.has(i) || L[i].length + 1 > room) return 0; keep.add(i); left -= L[i].length + 1; return L[i].length + 1; };
+    const fill = (ids, room) => { for (const i of ids) { room = Math.min(room, left); if (room < 20) break; room -= take(i, room); } };
+    const ids = L.map((x, i) => i), score = L.map(x => { const t = x.toLowerCase(); return words.filter(w => t.includes(w)).length; });
+    fill(ids.filter(i => /^\s*(?:#{1,6}\s|\[[^\]]+\]\s*$|[■◆▶【])/.test(L[i])), 2000);
+    fill(ids, 5000);
+    fill(ids.filter(i => score[i]).sort((a, b) => score[b] - score[a] || b - a), 5000);
+    fill([...ids].reverse(), left);
+    return L.filter((x, i) => keep.has(i)).join('\n');
+  }
+  const sources = (f, log = f.base.log, note = f.base.note) => [
     f.base.me?.name && `\n# 유저 캐릭터 프로필\n이름: ${f.base.me.name}${f.base.me.info ? '\n' + f.base.me.info : ''}`,
     f.base.me?.unote && `\n# 유저노트\n${f.base.me.unote}`,
     f.cast && `\n# 인물·세계관 메모\n${f.cast}`,
-    f.base.note && `\n# 본편 기억 노트\n${f.base.note}`,
+    note && `\n# 본편 기억 노트\n${note}`,
     log && `\n# 본편 최근 대화\n${log}`,
   ].filter(Boolean).join('\n');
 
@@ -296,7 +317,8 @@
   }
 
   // 1단계: 쓰기 전에 인물부터 파악한다
-  const sheetPrompt = f => `너는 롤플레잉 본편을 읽고 인물을 분석하는 편집자다. 아래 자료로 유저 캐릭터와 상대 캐릭터의 인물 분석표를 만든다.
+  const unfence = log => String(log || '').replace(/```[\s\S]*?(?:```|(?=\n\[(?:유저|AI)\]\n)|$)/g, '').replace(/\n{3,}/g, '\n\n');
+  const sheetPrompt = (f, more) => `너는 롤플레잉 본편을 읽고 인물을 분석하는 편집자다. 아래 자료로 유저 캐릭터와 상대 캐릭터의 인물 분석표를 만든다.
 
 # 읽는 법
 - 유저 캐릭터: 프로필과 유저노트에 적힌 성격과 서사를 뼈대로 삼고, 대화에서 [유저]가 실제로 한 말과 행동으로 살을 붙인다. 외모, 직업, 능력, 과거, 관계, 취향, 습관, 말투처럼 대사와 행동에 영향을 주는 설정은 전부 옮긴다. 두 캐릭터를 같은 깊이로 분석한다.
@@ -335,11 +357,19 @@
 - 아직 풀리지 않은 감정:
 
 비중이 큰 조연은 이름과 핵심 두 줄로 덧붙인다. 전체를 공백 포함 5000자 안에서 쓴다. 분석표만 출력한다.
-${sources(f)}`;
+${more ? `
+# 고쳐 쓰는 법
+[지금까지의 분석표]를 바탕으로 [그 뒤에 이어진 본편 대화]에서 달라졌거나 새로 드러난 것을 반영해 완성된 분석표를 다시 쓴다. 새 대화에 나오지 않은 항목과 프로필, 유저노트에서 온 설정은 그대로 옮긴다. 실제 대사와 실제 행동은 더 잘 드러난 것이 새로 나왔을 때만 바꾼다.
+
+# 지금까지의 분석표
+${more.text}
+
+# 그 뒤에 이어진 본편 대화
+${unfence(more.log)}` : sources(f, unfence(f.base.log))}`;
 
   // 2단계: 분석표를 바탕으로 쓴다
   function systemPrompt(f) {
-    const m = measure(f.base.log);
+    const m = f.talk || measure(f.base.log);
     return [
       '너는 이 롤플레잉 본편을 처음부터 맡아 온 서술자다. IF 외전도 본편과 같은 목소리로 서술한다.',
       `
@@ -420,7 +450,7 @@ ${sources(f)}`;
 - 첫 글자부터 결과물만 출력한다.`,
       HTML_RULE,
       f.sheet && `\n# 인물 분석표\n${f.sheet}`,
-      sources(f, f.sheet ? lastTurns(f.base.log, 10) : f.base.log),
+      f.sheet ? sources(f, lastTurns(f.base.log, 10), pickNote(f.base.note, f.setting)) : sources(f),
       m.sample.length && `\n# 본편 대사 표기\n언어와 적는 방식만 가져온다.\n${m.sample.join('\n')}`,
       `\n# IF 설정\n${f.setting}`,
     ].filter(Boolean).join('\n');
@@ -657,7 +687,16 @@ ${sources(f)}`;
   async function editRoom(id, fn) {
     const d = id === room ? data : await loadRoom(id);
     fn(d);
+    d.ifs.forEach(slim);
     await setJ('room:' + id, d);
+  }
+  // 다시 보낼 것만 남긴다. 분석표가 있으면 본편은 최근 10턴, 노트는 추린 것으로 충분하다
+  function slim(f) {
+    if (f.slim || !f.sheet || !f.base) return;
+    f.talk = f.talk || measure(f.base.log);
+    f.base.log = lastTurns(f.base.log, 10);
+    f.base.note = pickNote(f.base.note, f.setting);
+    f.slim = true;
   }
   const cur = () => data.ifs.find(f => f.id === openId);
 
@@ -672,15 +711,20 @@ ${sources(f)}`;
   // 읽은 자료가 그대로면 앞서 만든 분석표를 다시 쓴다
   // 분석표는 본편이 10턴 나아갈 때까지 다시 쓴다. 최근 10턴은 쓸 때마다 따로 보내므로 빠지는 대화가 없다
   const marksOf = log => String(log || '').split(/^(?=\[(?:유저|AI)\]$)/m).filter(x => x.trim()).map(x => (x.startsWith('[유저]') ? 'u' : 'a') + hash(x.trim()));
-  function sheetFresh(old, key, f, marks) {
-    if (!old?.text || old.key !== key) return false;
-    if (!marks.length) return !old.marks?.length;
+  // keep: 그대로 씀, more: 새로 이어진 대화만 보내 고침, null: 처음부터 분석
+  function sheetPlan(old, key, f, marks) {
+    if (!old?.text || old.key !== key) return null;
+    if (!marks.length) return old.marks?.length ? null : { keep: true };
     let i = marks.length - 1;
     while (i >= 0 && !(marks[i][0] === 'a' && old.marks?.includes(marks[i]))) i--;
-    if (i < 0) return false;
+    if (i < 0) return null;
     const gone = marks.slice(i + 1).filter(m => m[0] === 'u').length;
-    // 턴 수를 늘려 골랐거나 방 초반이라 자료가 적었으면 더 빨리 새로 분석한다
-    return gone < Math.min(10, Math.max(3, Math.ceil(old.turns / 2))) && f.base.turns - gone <= old.turns + 2;
+    // 턴 수를 늘려 골랐으면 처음부터 분석한다
+    if (f.base.turns - gone > old.turns + 2) return null;
+    // 방 초반이라 자료가 적었으면 더 빨리 새로 분석한다
+    if (gone < Math.min(10, Math.max(3, Math.ceil(old.turns / 2)))) return { keep: true };
+    // 고쳐 쓰기는 두 번까지. 세 번째에는 처음부터 분석해 어긋난 것을 바로잡는다
+    return old.turns >= 15 && (old.upd || 0) < 2 ? { more: { text: old.text, log: lastTurns(f.base.log, gone) } } : null;
   }
   const sheetKey = f => 'v9' + hash(JSON.stringify([f.base.me?.name, f.base.me?.info, f.base.me?.unote, f.cast, f.base.log ? !!f.base.note : f.base.note]));
   async function sheetFor(id, f) {
@@ -688,12 +732,13 @@ ${sources(f)}`;
     if (!src) return '';
     const marks = marksOf(f.base.log), key = sheetKey(f);
     const old = (id === room ? data : await loadRoom(id)).sheet;
-    if (sheetFresh(old, key, f, marks)) return old.text;
+    const plan = sheetPlan(old, key, f, marks);
+    if (plan?.keep) return old.text;
     busy = '인물 성격을 파악하는 중이에요'; render();
     try {
-      const { text, use } = await askAI(sheetPrompt(f), [{ role: 'user', text: '분석표를 쓴다.' }], true);
+      const { text, use } = await askAI(sheetPrompt(f, plan?.more), [{ role: 'user', text: '분석표를 쓴다.' }], true);
       f.sum = plus(f.sum, use);
-      await editRoom(id, x => { x.sheet = { key, text, turns: f.base.turns, marks: marks.slice(-8) }; });
+      await editRoom(id, x => { x.sheet = { key, text, turns: f.base.turns, marks: marks.slice(-8), upd: plan?.more ? (old.upd || 0) + 1 : 0 }; });
       return text;
     } catch (e) {
       if (e.stopped || /구독 사용량|키가 맞지|\(40[134]\)|\(429\)|로그인/.test(e.message)) throw e;
@@ -747,7 +792,16 @@ ${sources(f)}`;
   }
 
   const START = '외전의 첫 장면을 쓴다.';
-  const turnsFor = f => [{ role: 'user', text: START }, ...f.turns];
+  // 이어 쓸 때 마지막 장면만 그대로 보내고, 그 앞의 꾸민 화면은 글만 추려 보낸다
+  const textOnly = t => {
+    const say = code => '(화면에 나온 글)\n' + htmlLog(code).map(logLine).join('\n');
+    return isHtml(t) ? say(t) : t.replace(/```html[ \t]*\n?([\s\S]*?)(?:```|$)/gi, (m, code) => say(code));
+  };
+  function turnsFor(f, extra = [], drop = 0) {
+    const l = [{ role: 'user', text: START }, ...f.turns.slice(0, f.turns.length - drop), ...extra];
+    const last = l.map(t => t.role).lastIndexOf('assistant');
+    return l.map((t, i) => t.role === 'assistant' && i < last ? { ...t, text: textOnly(t.text) } : t);
+  }
 
   function create() {
     const d = { ...draft, setting: draft.setting.trim() }, id = room;
@@ -760,6 +814,7 @@ ${sources(f)}`;
       const base = await readBase(id, d.useNote, Number(d.logs), d.useMe);
       const f = { id: Date.now().toString(36), at: Date.now(), title: plain(d.setting.replace(/^\s*(?:#{1,6}|>|[-*+])\s+/gm, '').replace(/\s+/g, ' ')).trim().slice(0, 28), setting: d.setting, ...(raw !== d.setting && { raw }), cast, base, turns: [] };
       f.sheet = await sheetFor(id, f);
+      f.talk = measure(f.base.log);
       busy = '외전을 쓰는 중이에요'; render();
       const r = await askAI(systemPrompt(f), turnsFor(f));
       fresh(r.text);
@@ -778,7 +833,7 @@ ${sources(f)}`;
     const say = named(text.trim()) || '바로 다음 장면을 이어서 쓴다.';
     work('이어서 쓰는 중이에요', async () => {
       const add = { role: 'user', text: say, auto: !text.trim() };
-      const r = await askAI(systemPrompt(f), [...turnsFor(f), add]);
+      const r = await askAI(systemPrompt(f), turnsFor(f, [add]));
       fresh(r.text);
       await editRoom(id, x => {
         const i = x.ifs.find(y => y.id === f.id);
@@ -792,7 +847,7 @@ ${sources(f)}`;
     const f = cur(), id = room;
     if (!f) return;
     work('마지막 장면을 다시 쓰는 중이에요', async () => {
-      const r = await askAI(systemPrompt(f), turnsFor(f).slice(0, -1));
+      const r = await askAI(systemPrompt(f), turnsFor(f, [], 1));
       fresh(r.text);
       let was;
       await editRoom(id, x => {
@@ -807,6 +862,63 @@ ${sources(f)}`;
       }).then(render);
       if (r.cut) toast('글이 길어서 끝이 잘렸어요. 이어 쓰기를 눌러 주세요.', true, swap); else toast('장면을 다시 썼어요. 앞의 글이 나으면', false, swap, 15000);
     });
+  }
+
+  /* ───────── 백업 ───────── */
+
+  const listKeys = async () => typeof GM_listValues === 'function' ? GM_listValues() : GM.listValues();
+  // API 키와 로그인 정보는 넣지 않는다
+  async function backup() {
+    const out = { app: 'crack-if', v: 1, at: Date.now(), oocs: (await getJ('oocs', {})).list || [], rooms: {} };
+    let n = 0;
+    for (const k of await listKeys()) {
+      if (!k.startsWith('room:')) continue;
+      const id = k.slice(5), d = id === room ? data : await loadRoom(id);
+      if (!d.ifs.length && !d.cast && !d.names) continue;
+      d.ifs.forEach(slim); n += d.ifs.length;
+      out.rooms[id] = { cast: d.cast, names: d.names, ifs: d.ifs };
+    }
+    if (!n && !out.oocs.length) return toast('아직 저장할 IF가 없어요.', true);
+    const t = new Date(), z = x => String(x).padStart(2, '0'), a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
+    a.download = `IF백업_${t.getFullYear()}-${z(t.getMonth() + 1)}-${z(t.getDate())}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    toast(`IF ${n}편을 파일로 저장했어요.`);
+  }
+  // 파일 속 값은 정해진 모양으로 다시 만들어 넣는다
+  const str = x => typeof x === 'string' ? x : '';
+  const num = x => Number.isFinite(x) ? x : 0;
+  const useIn = u => u && typeof u === 'object' ? { in: num(u.in), out: num(u.out), usd: typeof u.usd === 'number' ? num(u.usd) : null, sub: !!u.sub } : undefined;
+  function ifIn(f) {
+    const id = str(f?.id).replace(/[^a-z0-9]/gi, '');
+    const turns = (Array.isArray(f?.turns) ? f.turns : []).filter(t => t && str(t.text)).map(t => ({ role: t.role === 'user' ? 'user' : 'assistant', text: t.text, ...(t.auto && { auto: true }), ...(t.use && { use: useIn(t.use) }) }));
+    if (!id || !turns.some(t => t.role === 'assistant')) return null;
+    const b = f.base || {}, me = b.me;
+    return {
+      id, at: num(f.at) || Date.now(), title: str(f.title) || '제목 없음', setting: str(f.setting), ...(str(f.raw) && { raw: f.raw }), cast: str(f.cast), sheet: str(f.sheet), turns,
+      base: { note: str(b.note), noteFrom: str(b.noteFrom), log: str(b.log), turns: num(b.turns), meErr: !!b.meErr, me: me ? { name: str(me.name), info: str(me.info), unote: str(me.unote), profErr: !!me.profErr } : null },
+      ...(f.talk && { talk: { both: !!f.talk.both, sample: (Array.isArray(f.talk.sample) ? f.talk.sample : []).filter(str) } }), ...(f.sum && { sum: useIn(f.sum) }), ...(f.slim && { slim: true }),
+    };
+  }
+  async function restore(file) {
+    let j;
+    try { j = JSON.parse(await file.text()); } catch (e) { throw new Error('백업 파일을 읽지 못했어요.'); }
+    if (j?.app !== 'crack-if' || typeof j.rooms !== 'object' || !j.rooms) throw new Error('크랙 IF 외전 백업 파일이 아니에요.');
+    let n = 0;
+    for (const [id, x] of Object.entries(j.rooms)) {
+      if (!/^[\w-]{1,80}$/.test(id)) continue;
+      const got = (Array.isArray(x?.ifs) ? x.ifs : []).map(ifIn).filter(Boolean);
+      await editRoom(id, d => {
+        const add = got.filter(f => !d.ifs.some(y => y.id === f.id));
+        n += add.length;
+        d.ifs = [...d.ifs, ...add].sort((a, b) => b.at - a.at);
+        if (!d.cast) d.cast = str(x.cast);
+        if (!d.names && x.names) d.names = Object.fromEntries(KEYS.map(k => [k, str(x.names[k])]));
+      });
+    }
+    await oocFound((Array.isArray(j.oocs) ? j.oocs : []).filter(str));
+    toast(n ? `IF ${n}편을 불러왔어요. 각 채팅방의 보관함에 있어요.` : '새로 불러올 IF가 없어요. 이미 다 있어요.');
   }
 
   /* ───────── 쓰기 전 예상 ───────── */
@@ -829,13 +941,13 @@ ${sources(f)}`;
       const base = await readBase(id, d.useNote, Number(d.logs), d.useMe);
       const f = { setting: d.setting, cast: data.cast, base, turns: [] };
       const c = calOf(prov, model), c2 = calOf(prov, small), src = sources(f), old = (await loadRoom(id)).sheet;
-      const keep = src && sheetFresh(old, sheetKey(f), f, marksOf(base.log));
+      const plan = src && sheetPlan(old, sheetKey(f), f, marksOf(base.log)), keep = plan?.keep;
       const all = { in: 0, out: 0, usd: 0, sub: prov === 'chatgpt' };
       const add = (m, k, chars, out) => { const a = chars * (k.rate || 0.8); all.in += a; all.out += out; const u = usdOf(prov, m, a, out); all.usd = u === null || all.usd === null ? null : all.usd + u; };
-      if (src && !keep) add(small, c2, sheetPrompt(f).length, c2.sheet || 5000);
+      if (src && !keep) add(small, c2, sheetPrompt(f, plan?.more).length, c2.sheet || 5000);
       add(model, c, systemPrompt({ ...f, sheet: keep ? old.text : src ? '가'.repeat(4000) : '' }).length, c.scene || 7000);
       if (seq !== estSeq) return;
-      setEst(`예상: ${useLine(all)}. ${!src ? '' : keep ? '인물 분석은 저번 것을 다시 써요.' : '인물 분석이 포함돼요.'} ${c.rate ? '저번에 실제로 쓴 양으로 계산했어요.' : '처음이라 많이 다를 수 있어요. 한 편 쓰고 나면 더 정확해져요.'}${prov === 'chatgpt' ? ' 구독 한도에서 나가고, 몇 퍼센트인지는 알 수 없어요.' : prov === 'gemini' && /hydrogen|3\.8-flash$/.test(model) ? ' 무료 키면 0원이에요.' : ''}`);
+      setEst(`예상: ${useLine(all)}. ${!src ? '' : keep ? '인물 분석은 저번 것을 다시 써요.' : plan?.more ? '인물 분석은 새로 이어진 대화만 보고 고쳐요.' : '인물 분석이 포함돼요.'} ${c.rate ? '저번에 실제로 쓴 양으로 계산했어요.' : '처음이라 많이 다를 수 있어요. 한 편 쓰고 나면 더 정확해져요.'}${prov === 'chatgpt' ? ' 구독 한도에서 나가고, 몇 퍼센트인지는 알 수 없어요.' : prov === 'gemini' && /hydrogen|3\.8-flash$/.test(model) ? ' 무료 키면 0원이에요.' : ''}`);
     } catch (e) { if (seq === estSeq) { setEst(''); toast(e.message || '예상량을 계산하지 못했어요.', true); } }
   }
 
@@ -1366,13 +1478,14 @@ ${MD_CSS}
     } catch (e) { /* 소리를 못 내는 브라우저 */ }
   }
   // 글 하나에 딸린 프로필, 이름, 시각까지 한 덩어리로 묶는다. 같은 모양의 이웃이 나오면 거기서 멈춘다
-  const PIECE = '[data-who],[data-step]';
+  const PIECE = '[data-who],[data-step]', LIVE = '[data-live],[data-sound]';
   function rowsOf(d) {
-    const all = [...d.querySelectorAll(PIECE)].filter(e => e.getClientRects().length && !e.closest('details:not([open]) > :not(summary)') && one(e.textContent) && !e.querySelector(PIECE));
+    const all = [...d.querySelectorAll(PIECE)].filter(e => e.closest(LIVE) && e.getClientRects().length && !e.closest('details:not([open]) > :not(summary)') && one(e.textContent) && !e.querySelector(PIECE));
     const kind = e => e.tagName + (e.classList[0] || '');
     return all.map((e, i) => {
+      const box = e.closest(LIVE);
       let n = e;
-      while (i && n.parentElement !== d.body && n.parentElement.querySelector(PIECE) === e
+      while (n !== box && n.parentElement !== box && n.parentElement.querySelector(PIECE) === e
         && ![...n.parentElement.children].some(c => c !== n && kind(c) === kind(n) && (c.matches(PIECE) || c.querySelector(PIECE)))) n = n.parentElement;
       const set = [n];
       // 사이에 낀 날짜 줄은 바로 다음 글과 함께 띄운다
@@ -1385,8 +1498,9 @@ ${MD_CSS}
   }
   function liveFrame(el, d, code, fit) {
     const rows = rowsOf(d);
-    if (rows.length < (rows.some(r => r.pen) ? 1 : 3) || !el.closest('.st')) return;
-    const first = rows[0].pen ? 0 : 1;
+    if (rows.length < (rows.some(r => r.pen) ? 1 : 2) || !el.closest('.st')) return;
+    const old = [...d.querySelectorAll(PIECE)].some(e => !e.closest(LIVE)), first = rows[0].pen || old ? 0 : 1, bell = d.querySelector('[data-sound]'), owner = one(bell?.dataset.sound);
+    const rings = r => !!bell && bell.contains(r.el) && !(owner && r.who === owner);
     const bar = document.createElement('div'), typing = document.createElement('p');
     bar.className = 'lv'; typing.className = 'h ty'; typing.hidden = true; typing.setAttribute('aria-hidden', 'true');
     el.before(bar); el.after(typing);
@@ -1402,7 +1516,7 @@ ${MD_CSS}
       bar.textContent = '';
       if (n >= rows.length) return button('실시간으로 보기', () => { stop(); start(); go(); });
       button('한 번에 보기', finish);
-      button(conf.ding === false ? '알림음 켜기' : '알림음 끄기', () => { conf.ding = conf.ding === false; setJ('conf', conf); draw(); });
+      if (bell) button(conf.ding === false ? '알림음 켜기' : '알림음 끄기', () => { conf.ding = conf.ding === false; setJ('conf', conf); draw(); });
     };
     const onScroll = () => { if (body.scrollTop < top - 10) follow = false; top = body.scrollTop; };
     // 손글씨와 타자는 한 글자씩 써 넣는다
@@ -1450,7 +1564,7 @@ ${MD_CSS}
         if (!shown || document.hidden) return go();
         n++;
         if (r.pen) return write(r, ms, done);
-        reveal(r); fit(); ding();
+        reveal(r); fit(); if (rings(r)) ding();
         for (const e of r.set) e.animate?.([{ opacity: 0, transform: 'translateY(10px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)' });
         chase(r);
         done();
@@ -1580,7 +1694,7 @@ ${MD_CSS}
     '글과 디자인은 모델을 많이 타요. 평소에는 가벼운 모델, 아끼는 IF만 좋은 모델로 써 보세요.',
     '마지막 장면을 다시 쓰면 지금 장면은 사라져요. 직후에 잠깐 뜨는 되돌리기를 누르면 돌아와요.',
     '제작자가 숨긴 프롬프트는 못 읽어요. 턴이 쌓인 방일수록 캐릭터답게 나와요.',
-    '쓴 IF는 이 브라우저에만 저장돼요. 확프를 지우면 함께 사라져요.',
+    '쓴 IF는 이 브라우저에만 저장돼요. 확프를 지우면 함께 사라지니 가끔 보관함 백업을 해 두세요.',
   ].map(t => `<div class="li"><span>•</span><span>${t}</span></div>`).join('')}</div></details>`;
   let lastView = '', jump = false;
   function render() {
@@ -1588,7 +1702,7 @@ ${MD_CSS}
     const [b, f] = screens[view]();
     const top = body.scrollTop, same = lastView === view + openId;
     nav.innerHTML = [['new', '새 IF'], ['list', '보관함'], ['conf', '설정']].map(([k, n]) => `<button role="tab" data-a="tab" data-v="${k}" aria-selected="${k === view || (k === 'list' && ['read', 'log', 'shot'].includes(view))}">${n}</button>`).join('');
-    body.innerHTML = view === 'conf' ? b + `<div class="f"><span class="l">메신저·게시판·편지 화면</span><div class="chips"><button data-a="flag" data-v="live" aria-pressed="${conf.live !== false}">실시간 재생</button><button data-a="flag" data-v="ding" aria-pressed="${conf.ding !== false}">알림음</button></div><p class="h">새로 쓴 화면의 글이 하나씩 올라오고, 편지는 써지듯이 나와요. 노란색이 켜진 거예요.</p></div>` + '<div class="f"><span class="l">IF 버튼 위치</span><p class="h">창을 닫고 IF 버튼을 끌면 원하는 곳으로 옮겨져요.</p><button class="k" data-a="tabhome">처음 자리로 되돌리기</button></div>' + TIPS : b;
+    body.innerHTML = view === 'conf' ? b + `<div class="f"><span class="l">메신저·게시판·편지 화면</span><div class="chips"><button data-a="flag" data-v="live" aria-pressed="${conf.live !== false}">실시간 재생</button><button data-a="flag" data-v="ding" aria-pressed="${conf.ding !== false}">알림음</button></div><p class="h">지금 막 올라오는 대화나 쓰고 있는 편지처럼 어울리는 화면만 움직여요. 어디에 쓸지는 AI가 정해요. 노란색이 켜진 거예요.</p></div>` + '<div class="f"><span class="l">IF 버튼 위치</span><p class="h">창을 닫고 IF 버튼을 끌면 원하는 곳으로 옮겨져요.</p><button class="k" data-a="tabhome">처음 자리로 되돌리기</button></div><div class="f"><span class="l">보관함 백업</span><div class="chips"><button data-a="backup">파일로 저장</button><button data-a="restore">파일에서 불러오기</button></div><p class="h">모든 채팅방의 IF를 옮겨요. 불러와도 지금 있는 IF는 그대로예요. 프로필과 본편 대화 일부가 들어 있으니 다른 사람에게 주지 마세요. API 키와 로그인 정보는 안 들어가요.</p></div>' + TIPS : b;
     foot.innerHTML = busy ? `<span class="wait" role="status">${esc(busy)}…</span><button class="b" data-a="stop">멈추기</button>` : f;
     foot.hidden = !foot.innerHTML;
     fitFrames();
@@ -1677,6 +1791,13 @@ ${MD_CSS}
     },
     resheet: () => { editRoom(room, x => { x.sheet = null; }).then(() => toast('다음에 새 IF를 쓸 때 인물을 새로 분석해요.')); },
     est: () => estimate(),
+    backup: () => work('백업 파일을 만드는 중이에요', backup),
+    restore: () => {
+      const i = document.createElement('input');
+      i.type = 'file'; i.accept = '.json,application/json';
+      i.onchange = () => { if (i.files[0]) work('IF를 불러오는 중이에요', () => restore(i.files[0])); };
+      i.click();
+    },
     tabhome: () => { resetTab(); toast('IF 버튼을 처음 자리로 옮겼어요.'); },
     shotsave: () => saveShots(cur()),
   };
