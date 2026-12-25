@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         크랙 IF 외전
 // @namespace    crack-if-side-story
-// @version      2.18.0
+// @version      2.18.1
 // @license      MIT
 // @description  본편 채팅은 그대로 두고, 조아메모리 노트와 내 프로필·유저노트를 읽어 IF 세계관(OOC)을 따로 써 줍니다
 // @match        https://crack.wrtn.ai/*
@@ -412,7 +412,7 @@ ${sources(f)}`;
 - 형식이 적혀 있지 않으면 내용을 보고 스스로 정한다. 인물이 읽고 쓰고 들여다보는 것이 중심이면 그 물건을 HTML 화면으로 꾸민다. 메신저, 문자, 게시판, SNS, 알림, 통화 기록, 검색 기록, 방송 채팅, 기사, 편지, 쪽지, 일기, 문서, 상태창이 여기에 들어간다. 인물이 직접 만나 겪는 일이 중심이면 서술과 대사로 쓴다.
 - 이야기 장면에서 인물이 그런 물건을 보게 되고 그 내용이 사건에 중요하면, 그 자리에 화면을 넣고 이야기를 이어 간다.
 - ${m.both
-    ? '본편은 대사를 원문과 한국어 번역으로 함께 적는다. IF에서도 유저 캐릭터를 포함한 모든 인물의 대사를 [본편 대사 표기]와 같은 언어, 같은 순서로 적는다. 한 줄에 하나씩 **이름**｜"원문 대사" 〔한국어 번역〕 형식으로 쓴다. [유저]가 본편에서 한국어로만 쳤어도 유저 캐릭터의 대사는 다른 인물과 똑같이 원문과 번역을 함께 적는다. 〔 〕 안의 한국어 번역에는 그 인물의 본편 말투, 어미, 호칭, 말버릇을 그대로 살린다. 게시판과 메신저 화면의 글은 그 화면을 쓰는 사람들의 언어로 쓴다.'
+    ? '본편은 대사를 원문과 한국어 번역으로 함께 적는다. IF에서도 유저 캐릭터를 포함한 모든 인물의 대사를 [본편 대사 표기]와 같은 언어, 같은 순서로 적는다. 한 줄에 하나씩 **이름**｜"원문 대사" 〔한국어 번역〕 형식으로 쓴다. [유저]가 본편에서 한국어로만 쳤어도 유저 캐릭터의 대사는 다른 인물과 똑같이 원문과 번역을 함께 적는다. 〔 〕 안의 한국어 번역에는 그 인물의 본편 말투, 어미, 호칭, 말버릇을 그대로 살린다. 화면과 편지의 글은 그것을 쓴 사람의 언어로 쓰고, 외국어로 쓴 글에는 같은 요소 안에 <small>〔한국어 번역〕</small>을 줄을 바꿔 붙인다.'
     : '대사는 한 줄에 하나씩 **이름**｜"대사" 형식으로 쓴다. 대사의 언어는 본편에서 그 인물이 쓰는 언어를 따른다. 본편 대사, 프로필, 유저노트 가운데 하나라도 외국어와 한국어 번역을 함께 적게 되어 있으면, 유저 캐릭터를 포함한 모든 인물의 대사를 **이름**｜"원문 대사" 〔한국어 번역〕 형식으로 쓴다.'} 지문은 대사와 다른 줄에 쓴다.
 - 분량 지시가 없으면 공백 포함 2500자에서 4000자 사이로 쓴다. 분량은 중요한 순간을 자세히 써서 채운다.
 - 이야기 부분에는 마크다운을 쓸 수 있다. 제목, 굵게, 기울임, 취소선, 인용, 목록, 표, 구분선, 코드 블록이 화면에 그려진다. 본편이나 [IF 설정]이 쓰는 마크다운은 같은 용도로 쓴다. 평범한 지문은 꾸밈 없이 쓴다.
@@ -1351,7 +1351,8 @@ ${MD_CSS}
   /* 실시간 재생: data-who가 붙은 글을 하나씩 띄운다. 확프가 움직이므로 AI가 따로 쓸 것은 없다 */
   const codesOf = t => isHtml(t) ? [t] : t.split(/```html[ \t]*\n?([\s\S]*?)(?:```|$)/i).filter((x, i) => i % 2 && x.trim()).map(x => x.trim());
   const live = new Map(); // 화면 코드 → 어디까지 띄웠는지
-  const fresh = t => { if (conf.live !== false && !matchMedia('(prefers-reduced-motion:reduce)').matches) for (const c of codesOf(t)) live.set(c, -1); };
+  // 새 장면이 오면 앞 장면의 재생은 끝난 것으로 친다
+  const fresh = t => { live.clear(); if (conf.live !== false && !matchMedia('(prefers-reduced-motion:reduce)').matches) for (const c of codesOf(t)) live.set(c, -1); };
   let playing = null, audio = null;
   function ding() {
     if (conf.ding === false) return;
@@ -1367,7 +1368,7 @@ ${MD_CSS}
   // 글 하나에 딸린 프로필, 이름, 시각까지 한 덩어리로 묶는다. 같은 모양의 이웃이 나오면 거기서 멈춘다
   const PIECE = '[data-who],[data-step]';
   function rowsOf(d) {
-    const all = [...d.querySelectorAll(PIECE)].filter(e => e.getClientRects().length && !e.querySelector(PIECE));
+    const all = [...d.querySelectorAll(PIECE)].filter(e => e.getClientRects().length && !e.closest('details:not([open]) > :not(summary)') && one(e.textContent) && !e.querySelector(PIECE));
     const kind = e => e.tagName + (e.classList[0] || '');
     return all.map((e, i) => {
       let n = e;
