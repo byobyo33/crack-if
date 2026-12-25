@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         크랙 IF 외전
 // @namespace    crack-if-side-story
-// @version      2.15.0
+// @version      2.18.0
 // @license      MIT
 // @description  본편 채팅은 그대로 두고, 조아메모리 노트와 내 프로필·유저노트를 읽어 IF 세계관(OOC)을 따로 써 줍니다
 // @match        https://crack.wrtn.ai/*
@@ -10,9 +10,13 @@
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
+// @grant        GM_getResourceURL
 // @grant        GM.xmlHttpRequest
 // @grant        GM.getValue
 // @grant        GM.setValue
+// @grant        GM.getResourceUrl
+// @resource     pen https://cdn.jsdelivr.net/npm/@fontsource/nanum-pen-script@5.3.1/files/nanum-pen-script-korean-400-normal.woff2
+// @resource     round https://cdn.jsdelivr.net/npm/@fontsource/gaegu@5.3.1/files/gaegu-korean-400-normal.woff2
 // @connect      crack-api.wrtn.ai
 // @connect      generativelanguage.googleapis.com
 // @connect      api.anthropic.com
@@ -232,6 +236,7 @@
 - 화면 하나를 \`\`\`html 코드블록 하나에 넣는다. HTML과 <style> 안의 CSS만으로 완성한다.
 - 가로 320px에서 900px까지 줄바꿈으로 맞춘다. 접고 펼치는 부분은 <details>로 만든다.
 - 글 본문, 댓글, 말풍선은 말한 내용만 담은 요소에 data-who="글쓴이 이름"을 붙인다. 화면 제목이나 글 제목 요소에는 data-title을 붙인다.
+- 화면은 읽는 사람 앞에서 한 조각씩 나타난다. HTML에 적는 순서를 나타나는 순서와 같게 둔다. data-who가 붙은 글은 저절로 하나씩 올라온다. 손으로 쓰거나 타자로 치는 글은 문단마다 data-step="글"을 붙이고, 하나씩 뜨는 알림과 기록은 항목마다 data-step="알림"을 붙인다. 나타나는 효과는 이 표시만으로 완성된다.
 - 이어 쓸 때 같은 화면이면 디자인을 그대로 두고 새로 올라온 내용을 보여 준다.
 - 반복되는 모양은 class 하나로 묶어 CSS를 짧게 쓴다. 분량은 태그를 뺀 글자로 센다.
 
@@ -245,6 +250,7 @@
 ## 현실감
 - 화면 종류와 시대에 맞는 실제 서비스의 뼈대를 따른다. 위쪽 막대, 아이콘, 구역, 입력칸, 메뉴를 실제로 쓰는 자리에 놓는다.
 - 게시판은 닉네임, 작성 시각, 조회수, 추천수, 댓글, 대댓글을 넣는다. 단톡방은 방 이름, 말풍선, 보낸 시각, 안 읽은 사람 수를 넣는다.
+- 편지, 쪽지, 일기, 기사, 문서는 그 물건의 종이와 바탕, 글꼴, 서명, 날짜, 접거나 고친 자국까지 그린다. 손글씨는 20px에서 24px로 쓰고 쓴 사람의 성격에 맞는 글씨체를 고른다. 빠르게 흘려 쓴 펜글씨는 font-family: "Nanum Pen Script", cursive, 또박또박 쓴 둥근 글씨는 font-family: "Gaegu", cursive로 쓴다. 메신저의 말풍선은 보낸 사람에 따라 좌우와 색을 나눈다.
 - 날짜, 요일, 시각, 개수는 사건 순서에 맞게 이어지게 쓴다.
 - 쓰던 흔적을 두 가지 이상 남긴다. 고친 글, 지운 글, 보내지 않은 글, 고정한 항목, 쌓인 알림, 끊긴 기록 가운데 상황에 맞는 것을 고른다.
 - 본문은 14px에서 16px, 보조 정보는 11px에서 13px로 쓴다. 여백은 4px의 배수로 맞춘다. 글자와 바탕의 명암 차이를 뚜렷하게 한다.
@@ -402,12 +408,14 @@ ${sources(f)}`;
 - 출력하기 전에 지문과 번역을 이어 읽고 맞춤법, 띄어쓰기, 조사, 주어와 서술어의 호응, 어색한 직역을 고친다. 일부러 쓴 사투리와 말버릇은 살린다.`,
       `
 # 출력
-- [IF 설정]을 읽고 요청한 내용에 맞는 형식을 스스로 정한다. 게시판, 단톡방, SNS, 뉴스 기사, 방송 채팅, 문서처럼 화면으로 보는 내용이면 HTML로 쓴다. 이야기 장면이면 서술과 대사로 쓰고, 그 안에 화면이 나오면 그 화면만 HTML로 넣는다.
+- [IF 설정]의 요청을 가장 먼저 지킨다. 형식이 적혀 있으면 그 형식으로 쓴다.
+- 형식이 적혀 있지 않으면 내용을 보고 스스로 정한다. 인물이 읽고 쓰고 들여다보는 것이 중심이면 그 물건을 HTML 화면으로 꾸민다. 메신저, 문자, 게시판, SNS, 알림, 통화 기록, 검색 기록, 방송 채팅, 기사, 편지, 쪽지, 일기, 문서, 상태창이 여기에 들어간다. 인물이 직접 만나 겪는 일이 중심이면 서술과 대사로 쓴다.
+- 이야기 장면에서 인물이 그런 물건을 보게 되고 그 내용이 사건에 중요하면, 그 자리에 화면을 넣고 이야기를 이어 간다.
 - ${m.both
     ? '본편은 대사를 원문과 한국어 번역으로 함께 적는다. IF에서도 유저 캐릭터를 포함한 모든 인물의 대사를 [본편 대사 표기]와 같은 언어, 같은 순서로 적는다. 한 줄에 하나씩 **이름**｜"원문 대사" 〔한국어 번역〕 형식으로 쓴다. [유저]가 본편에서 한국어로만 쳤어도 유저 캐릭터의 대사는 다른 인물과 똑같이 원문과 번역을 함께 적는다. 〔 〕 안의 한국어 번역에는 그 인물의 본편 말투, 어미, 호칭, 말버릇을 그대로 살린다. 게시판과 메신저 화면의 글은 그 화면을 쓰는 사람들의 언어로 쓴다.'
     : '대사는 한 줄에 하나씩 **이름**｜"대사" 형식으로 쓴다. 대사의 언어는 본편에서 그 인물이 쓰는 언어를 따른다. 본편 대사, 프로필, 유저노트 가운데 하나라도 외국어와 한국어 번역을 함께 적게 되어 있으면, 유저 캐릭터를 포함한 모든 인물의 대사를 **이름**｜"원문 대사" 〔한국어 번역〕 형식으로 쓴다.'} 지문은 대사와 다른 줄에 쓴다.
 - 분량 지시가 없으면 공백 포함 2500자에서 4000자 사이로 쓴다. 분량은 중요한 순간을 자세히 써서 채운다.
-- 이야기 부분에는 마크다운을 쓸 수 있다. 제목, 굵게, 기울임, 취소선, 인용, 목록, 표, 구분선, 코드 블록이 화면에 그려진다. 본편이나 [IF 설정]이 쓰는 마크다운은 같은 용도로 쓰고, 상태창, 편지, 쪽지, 목록은 알맞은 마크다운으로 쓴다. 평범한 지문은 꾸밈 없이 쓴다.
+- 이야기 부분에는 마크다운을 쓸 수 있다. 제목, 굵게, 기울임, 취소선, 인용, 목록, 표, 구분선, 코드 블록이 화면에 그려진다. 본편이나 [IF 설정]이 쓰는 마크다운은 같은 용도로 쓴다. 평범한 지문은 꾸밈 없이 쓴다.
 - 한 번에 완결된 한 편을 쓴다.
 - 첫 글자부터 결과물만 출력한다.`,
       HTML_RULE,
@@ -754,6 +762,7 @@ ${sources(f)}`;
       f.sheet = await sheetFor(id, f);
       busy = '외전을 쓰는 중이에요'; render();
       const r = await askAI(systemPrompt(f), turnsFor(f));
+      fresh(r.text);
       f.turns.push({ role: 'assistant', text: r.text, use: r.use });
       f.sum = plus(f.sum, r.use);
       await editRoom(id, x => x.ifs.unshift(f));
@@ -770,6 +779,7 @@ ${sources(f)}`;
     work('이어서 쓰는 중이에요', async () => {
       const add = { role: 'user', text: say, auto: !text.trim() };
       const r = await askAI(systemPrompt(f), [...turnsFor(f), add]);
+      fresh(r.text);
       await editRoom(id, x => {
         const i = x.ifs.find(y => y.id === f.id);
         if (i) { i.turns.push(add, { role: 'assistant', text: r.text, use: r.use }); i.sum = plus(i.sum, r.use); }
@@ -783,6 +793,7 @@ ${sources(f)}`;
     if (!f) return;
     work('마지막 장면을 다시 쓰는 중이에요', async () => {
       const r = await askAI(systemPrompt(f), turnsFor(f).slice(0, -1));
+      fresh(r.text);
       let was;
       await editRoom(id, x => {
         const i = x.ifs.find(y => y.id === f.id);
@@ -1019,6 +1030,8 @@ ${MD_CSS}
 .lg>span{min-width:0}.lg .q p{margin:0}
 .tr{display:block;color:var(--sub);font-size:.94em}
 .sc{scroll-margin-top:20px}
+.lv{display:flex;gap:16px}
+.ty{margin:-12px 0 20px}
 .lg{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--hair);cursor:pointer}
 .lg input{flex:none;width:18px;height:18px;margin:3px 0 0;accent-color:#4d7f9c}
 .lg .fr{flex:1;min-width:0;margin:0;pointer-events:none}
@@ -1120,6 +1133,37 @@ ${MD_CSS}
   // AI가 쓴 HTML은 스크립트와 외부 접속이 막힌 틀 안에서만 그린다
   const heights = new Map();
   const FRAME_HEAD = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:"><meta name="viewport" content="width=device-width"><style>html{overflow-x:auto;overflow-y:hidden}body{margin:0;overflow-wrap:anywhere;font-family:SUIT,Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}*{box-sizing:border-box}</style>';
+  // 손글씨 글꼴(나눔손글씨 펜, 개구 · SIL OFL). 확프를 깔 때 함께 받아 둔 것을 화면 틀에 넣는다
+  const HANDS = { 'Nanum Pen Script': 'pen', Gaegu: 'round' }, hands = {};
+  const loadHand = name => hands[name] ||= (async () => {
+    try {
+      const url = typeof GM_getResourceURL === 'function' ? await GM_getResourceURL(HANDS[name]) : await GM.getResourceUrl(HANDS[name]);
+      if (/^data:/.test(url)) {
+        const b64 = url.slice(url.indexOf(',') + 1);
+        return { b64, buf: Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer };
+      }
+      const buf = await (await fetch(url)).arrayBuffer(), u = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < u.length; i += 32768) bin += String.fromCharCode(...u.subarray(i, i + 32768));
+      return { b64: btoa(bin), buf };
+    } catch (e) { return null; }
+  })();
+  // 쓰인 글꼴만 넣고, 이미지로 옮길 때 쓸 CSS를 돌려준다
+  async function addHands(d, code) {
+    let css = '';
+    for (const name of Object.keys(HANDS)) {
+      if (!code.includes(name)) continue;
+      const f = await loadHand(name);
+      if (!f) continue;
+      try {
+        const face = new d.defaultView.FontFace(name, f.buf.slice(0));
+        await face.load();
+        d.fonts.add(face);
+        css += `@font-face{font-family:"${name}";src:url(data:font/woff2;base64,${f.b64})}`;
+      } catch (e) { /* 못 넣으면 기기 글꼴로 보인다 */ }
+    }
+    return css;
+  }
   const frame = code => `<iframe class="fr" sandbox="allow-same-origin" title="IF 화면" style="height:${heights.get(code) || 320}px" srcdoc="${esc(FRAME_HEAD + code)}"></iframe>`;
   function scene(t) {
     if (isHtml(t)) return frame(t);
@@ -1226,7 +1270,7 @@ ${MD_CSS}
     el.srcdoc = FRAME_HEAD + code;
     try {
       await new Promise((ok, no) => { el.onload = ok; setTimeout(() => no(new Error('화면을 그리지 못했어요.')), 10000); root.appendChild(el); });
-      const d = el.contentDocument;
+      const d = el.contentDocument, css = await addHands(d, code);
       d.querySelectorAll('script,meta,link,title').forEach(e => e.remove());
       d.querySelectorAll('details').forEach(e => { e.open = true; });
       const w = Math.min(1400, Math.max(width, d.documentElement.scrollWidth));
@@ -1234,7 +1278,7 @@ ${MD_CSS}
       const h = Math.max(1, Math.ceil(Math.max(d.body.getBoundingClientRect().bottom, d.body.scrollHeight)));
       const cuts = [...d.querySelectorAll('[data-cut]')].map(e => Math.round(e.getBoundingClientRect().bottom));
       d.documentElement.style.cssText += `;overflow:visible;width:${w}px`;
-      const xml = new XMLSerializer().serializeToString(d.documentElement).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '');
+      const xml = new XMLSerializer().serializeToString(d.documentElement).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace('</head>', () => (css ? `<style>${css}</style>` : '') + '</head>');
       const k = width / w, ys = max ? seams(d, h, max / k) : [0, h];
       const cutsOut = [];
       for (let i = 1; i < ys.length; i++) {
@@ -1242,6 +1286,8 @@ ${MD_CSS}
         const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(width * S)}" height="${Math.round(ph * k * S)}" viewBox="0 ${y} ${w} ${ph}"><foreignObject x="0" y="0" width="${w}" height="${h}">${xml}</foreignObject></svg>`;
         const img = new Image();
         await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('이미지로 바꾸지 못했어요.')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+        // 그림 속 글꼴은 그림이 열린 뒤에 풀리므로 잠깐 기다린다
+        if (css) { await img.decode().catch(() => {}); await new Promise(ok => setTimeout(ok, 250)); }
         cutsOut.push({ img, h: ph * k, cuts });
       }
       return cutsOut;
@@ -1302,6 +1348,120 @@ ${MD_CSS}
     }
   }
 
+  /* 실시간 재생: data-who가 붙은 글을 하나씩 띄운다. 확프가 움직이므로 AI가 따로 쓸 것은 없다 */
+  const codesOf = t => isHtml(t) ? [t] : t.split(/```html[ \t]*\n?([\s\S]*?)(?:```|$)/i).filter((x, i) => i % 2 && x.trim()).map(x => x.trim());
+  const live = new Map(); // 화면 코드 → 어디까지 띄웠는지
+  const fresh = t => { if (conf.live !== false && !matchMedia('(prefers-reduced-motion:reduce)').matches) for (const c of codesOf(t)) live.set(c, -1); };
+  let playing = null, audio = null;
+  function ding() {
+    if (conf.ding === false) return;
+    try {
+      audio = audio || new AudioContext();
+      if (audio.state === 'suspended') audio.resume();
+      const t = audio.currentTime, g = audio.createGain();
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+      g.connect(audio.destination);
+      for (const [hz, at] of [[1175, 0], [1568, 0.07]]) { const o = audio.createOscillator(); o.type = 'sine'; o.frequency.value = hz; o.connect(g); o.start(t + at); o.stop(t + 0.36); }
+    } catch (e) { /* 소리를 못 내는 브라우저 */ }
+  }
+  // 글 하나에 딸린 프로필, 이름, 시각까지 한 덩어리로 묶는다. 같은 모양의 이웃이 나오면 거기서 멈춘다
+  const PIECE = '[data-who],[data-step]';
+  function rowsOf(d) {
+    const all = [...d.querySelectorAll(PIECE)].filter(e => e.getClientRects().length && !e.querySelector(PIECE));
+    const kind = e => e.tagName + (e.classList[0] || '');
+    return all.map((e, i) => {
+      let n = e;
+      while (i && n.parentElement !== d.body && n.parentElement.querySelector(PIECE) === e
+        && ![...n.parentElement.children].some(c => c !== n && kind(c) === kind(n) && (c.matches(PIECE) || c.querySelector(PIECE)))) n = n.parentElement;
+      const set = [n];
+      // 사이에 낀 날짜 줄은 바로 다음 글과 함께 띄운다
+      if (i) for (let p = n.previousElementSibling, got = []; p; p = p.previousElementSibling) {
+        if (p.matches(PIECE) || p.querySelector(PIECE)) { set.push(...got); break; }
+        if (!/^(STYLE|META)$/.test(p.tagName)) got.push(p);
+      }
+      return { set, el: e, pen: !e.hasAttribute('data-who') && e.dataset.step === '글', who: e.hasAttribute('data-who') ? one(e.dataset.who) || '익명' : '', len: one(e.textContent).length };
+    });
+  }
+  function liveFrame(el, d, code, fit) {
+    const rows = rowsOf(d);
+    if (rows.length < (rows.some(r => r.pen) ? 1 : 3) || !el.closest('.st')) return;
+    const first = rows[0].pen ? 0 : 1;
+    const bar = document.createElement('div'), typing = document.createElement('p');
+    bar.className = 'lv'; typing.className = 'h ty'; typing.hidden = true; typing.setAttribute('aria-hidden', 'true');
+    el.before(bar); el.after(typing);
+    const hide = r => r.set.forEach(e => { e.dataset.ifWas = e.style.getPropertyValue('display') + '|' + e.style.getPropertyPriority('display'); e.style.setProperty('display', 'none', 'important'); });
+    const reveal = r => r.set.forEach(e => {
+      const [v, w] = (e.dataset.ifWas || '|').split('|');
+      delete e.dataset.ifWas;
+      if (v) e.style.setProperty('display', v, w); else e.style.removeProperty('display');
+    });
+    let n = rows.length, timer = 0, ink = null, eye = null, follow = true, top = 0;
+    const button = (text, fn) => { const b = document.createElement('button'); b.className = 'k'; b.textContent = text; b.onclick = fn; bar.append(b); };
+    const draw = () => {
+      bar.textContent = '';
+      if (n >= rows.length) return button('실시간으로 보기', () => { stop(); start(); go(); });
+      button('한 번에 보기', finish);
+      button(conf.ding === false ? '알림음 켜기' : '알림음 끄기', () => { conf.ding = conf.ding === false; setJ('conf', conf); draw(); });
+    };
+    const onScroll = () => { if (body.scrollTop < top - 10) follow = false; top = body.scrollTop; };
+    // 손글씨와 타자는 한 글자씩 써 넣는다
+    function write(r, ms, next) {
+      const nodes = [], w = d.createTreeWalker(r.el, 4);
+      while (w.nextNode()) nodes.push([w.currentNode, w.currentNode.nodeValue]);
+      const all = nodes.reduce((a, x) => a + x[1].length, 0), t0 = performance.now();
+      ink = () => { ink = null; for (const [t, v] of nodes) t.nodeValue = v; };
+      const put = k => { for (const [t, v] of nodes) { const cut = v.slice(0, Math.max(0, k)); if (t.nodeValue !== cut) t.nodeValue = cut; k -= v.length; } };
+      put(0); reveal(r);
+      const tick = () => {
+        if (!el.isConnected) return stop();
+        const k = Math.ceil((performance.now() - t0) / ms * all);
+        if (k >= all) { ink(); fit(); return next(); }
+        put(k); fit(); chase(r);
+        timer = setTimeout(tick, 45);
+      };
+      tick();
+    }
+    function chase(r) {
+      const low = el.getBoundingClientRect().top + r.set[0].getBoundingClientRect().bottom + 48 - body.getBoundingClientRect().bottom;
+      if (follow && low > 0) body.scrollBy({ top: low, behavior: r.pen ? 'auto' : 'smooth' });
+    }
+    function stop() {
+      ink?.(); clearTimeout(timer); eye?.disconnect(); eye = null;
+      body.removeEventListener('scroll', onScroll);
+      typing.hidden = true;
+      if (playing === el) playing = null;
+    }
+    function finish() { stop(); rows.slice(n).forEach(reveal); n = rows.length; live.delete(code); fit(); draw(); }
+    function start(from = first) { n = Math.min(from, rows.length); rows.slice(n).forEach(hide); live.set(code, n); follow = true; top = body.scrollTop; fit(); draw(); }
+    // 긴 화면도 40초 안에 끝나게 빠르기를 맞춘다
+    const wait = rows.map(r => r.pen ? 300 + r.len * 45 : Math.min(2400, 600 + r.len * 35)), pace = Math.min(1, 40000 / wait.reduce((a, b) => a + b, 0));
+    function go() {
+      if (!el.isConnected) return stop();
+      if (n >= rows.length) return finish();
+      if (!shown || document.hidden || (playing && playing !== el && playing.isConnected)) { timer = setTimeout(go, 500); return; }
+      playing = el;
+      body.removeEventListener('scroll', onScroll); body.addEventListener('scroll', onScroll);
+      const r = rows[n], ms = wait[n] * pace;
+      typing.textContent = r.who ? `${r.who} 쓰는 중…` : r.pen ? '쓰는 중…' : ''; typing.hidden = !typing.textContent;
+      const done = () => { live.set(code, n); go(); };
+      timer = setTimeout(() => {
+        if (!el.isConnected) return stop();
+        if (!shown || document.hidden) return go();
+        n++;
+        if (r.pen) return write(r, ms, done);
+        reveal(r); fit(); ding();
+        for (const e of r.set) e.animate?.([{ opacity: 0, transform: 'translateY(10px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)' });
+        chase(r);
+        done();
+      }, r.pen ? 250 : ms * (0.8 + Math.random() * 0.4));
+    }
+    if (live.has(code)) {
+      start(live.get(code) < 0 ? first : live.get(code));
+      eye = new IntersectionObserver(l => { if (l.some(x => x.isIntersecting)) { eye.disconnect(); eye = null; go(); } }, { root: body, rootMargin: '0px 0px -80px 0px' });
+      eye.observe(el);
+    } else draw();
+  }
+
   function fitFrames() {
     for (const el of body.querySelectorAll('.fr')) el.addEventListener('load', () => {
       const d = el.contentDocument;
@@ -1313,7 +1473,9 @@ ${MD_CSS}
         if (h > 0) { el.style.height = h + 2 + 'px'; heights.set(code, h + 2); }
       };
       fit();
+      addHands(d, code);
       new ResizeObserver(fit).observe(d.body);
+      liveFrame(el, d, code, fit);
     });
   }
   const chips = (k, list, v) => `<div class="chips">${list.map(([a, n]) => `<button data-a="set" data-k="${k}" data-v="${a}" aria-pressed="${a === v}">${n}</button>`).join('')}</div>`;
@@ -1425,7 +1587,7 @@ ${MD_CSS}
     const [b, f] = screens[view]();
     const top = body.scrollTop, same = lastView === view + openId;
     nav.innerHTML = [['new', '새 IF'], ['list', '보관함'], ['conf', '설정']].map(([k, n]) => `<button role="tab" data-a="tab" data-v="${k}" aria-selected="${k === view || (k === 'list' && ['read', 'log', 'shot'].includes(view))}">${n}</button>`).join('');
-    body.innerHTML = view === 'conf' ? b + '<div class="f"><span class="l">IF 버튼 위치</span><p class="h">창을 닫고 IF 버튼을 끌면 원하는 곳으로 옮겨져요.</p><button class="k" data-a="tabhome">처음 자리로 되돌리기</button></div>' + TIPS : b;
+    body.innerHTML = view === 'conf' ? b + `<div class="f"><span class="l">메신저·게시판·편지 화면</span><div class="chips"><button data-a="flag" data-v="live" aria-pressed="${conf.live !== false}">실시간 재생</button><button data-a="flag" data-v="ding" aria-pressed="${conf.ding !== false}">알림음</button></div><p class="h">새로 쓴 화면의 글이 하나씩 올라오고, 편지는 써지듯이 나와요. 노란색이 켜진 거예요.</p></div>` + '<div class="f"><span class="l">IF 버튼 위치</span><p class="h">창을 닫고 IF 버튼을 끌면 원하는 곳으로 옮겨져요.</p><button class="k" data-a="tabhome">처음 자리로 되돌리기</button></div>' + TIPS : b;
     foot.innerHTML = busy ? `<span class="wait" role="status">${esc(busy)}…</span><button class="b" data-a="stop">멈추기</button>` : f;
     foot.hidden = !foot.innerHTML;
     fitFrames();
@@ -1499,6 +1661,7 @@ ${MD_CSS}
     },
     log: () => { picked = new Set(); logOnly = 'all'; view = 'log'; render(); },
     logonly: v => { logOnly = v; picked = new Set(); render(); body.scrollTop = 0; },
+    flag: v => { conf[v] = conf[v] === false; setJ('conf', conf); if (v === 'ding') ding(); else live.clear(); render(); },
     imgmode: v => { conf.img = v; setJ('conf', conf); render(); },
     logcopy: () => copy(logText(cur(), logPicked(cur())), '로그를 복사했어요. 발췌함에 붙여 넣으면 돼요.'),
     shoot: () => {
