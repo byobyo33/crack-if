@@ -26,7 +26,7 @@ IF 버튼은 끌어서 원하는 곳으로 옮길 수 있습니다. 버튼이 �
 
 ## 쓸 수 있는 AI
 
-ChatGPT 구독 로그인, Gemini, Claude, OpenRouter를 지원합니다. 각자 자기 계정이나 API 키를 연결해야 하고, 한도와 요금도 자기 계정에서 나갑니다.
+ChatGPT 구독 로그인, Gemini, Vertex, Claude, OpenRouter를 지원합니다. Vertex는 API 키만 쓸 수 있고 서비스 계정 JSON은 쓸 수 없습니다. 각자 자기 계정이나 API 키를 연결해야 하고, 한도와 요금도 자기 계정에서 나갑니다.
 
 ## 토큰과 비용
 

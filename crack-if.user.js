@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         크랙 IF 외전
 // @namespace    crack-if-side-story
-// @version      2.25.1
+// @version      2.26.0
 // @license      MIT
 // @description  본편 채팅은 그대로 두고, 조아메모리 노트와 내 프로필·유저노트를 읽어 IF 세계관(OOC)을 따로 써 줍니다
 // @match        https://crack.wrtn.ai/*
@@ -21,6 +21,7 @@
 // @resource     round https://cdn.jsdelivr.net/npm/@fontsource/gaegu@5.3.1/files/gaegu-korean-400-normal.woff2
 // @connect      crack-api.wrtn.ai
 // @connect      generativelanguage.googleapis.com
+// @connect      aiplatform.googleapis.com
 // @connect      api.anthropic.com
 // @connect      openrouter.ai
 // @connect      auth.openai.com
@@ -41,6 +42,7 @@
   const LOGS = [['0', '안 읽음'], ['20', '20턴'], ['30', '30턴'], ['50', '50턴']];
   const PROVIDERS = {
     gemini: { name: 'Gemini', model: 'gemini-4-hydrogen', list: ['gemini-4-hydrogen', 'gemini-4-neon', 'gemini-4-carbon', 'gemini-3.8-flash'] },
+    vertex: { name: 'Vertex', model: 'gemini-4-hydrogen', list: ['gemini-4-hydrogen', 'gemini-4-neon', 'gemini-4-carbon', 'gemini-3.8-flash'] },
     claude: { name: 'Claude', model: 'claude-sonnet-5-6', list: ['claude-sonnet-5-6', 'claude-opus-5-6', 'claude-haiku-5-5'] },
     openrouter: { name: 'OpenRouter', model: 'google/gemini-4-hydrogen', list: ['google/gemini-4-hydrogen', 'google/gemini-4-neon', 'google/gemini-4-carbon'] },
     chatgpt: { name: 'ChatGPT 구독', model: '', list: [] },
@@ -524,7 +526,7 @@ ${f.sheet ? '[인물 분석표]의 [본편의 글]에 적힌 분위기' : '[본�
   /* 토큰과 비용. 단가는 100만 토큰당 달러(2026년 12월 공식 요금표) */
   const WON = 1340;
   function priceOf(prov, model, input) {
-    if (prov === 'gemini') return /4-hydrogen/.test(model) ? [1.5, 7.5] : /4-neon/.test(model) ? [3, 15] : /4-carbon/.test(model) ? [4, 20]
+    if (prov === 'gemini' || prov === 'vertex') return /4-hydrogen/.test(model) ? [1.5, 7.5] : /4-neon/.test(model) ? [3, 15] : /4-carbon/.test(model) ? [4, 20]
       : /3\.8-flash$/.test(model) ? (Date.now() < Date.UTC(2027, 0, 1) ? [0.75, 3.75] : [1.5, 7.5]) : null;
     if (prov === 'claude') return /opus-5-[56]/.test(model) ? [4, 20] : /sonnet-5/.test(model) ? [2, 10] : /haiku-5-5/.test(model) ? (input > 100000 ? [0.5, 2.5] : [0.1, 0.5]) : null;
     if (prov === 'openrouter' && model.startsWith('google/')) return priceOf('gemini', model.slice(7), input);
@@ -552,9 +554,11 @@ ${f.sheet ? '[인물 분석표]의 [본편의 글]에 적힌 분위기' : '[본�
     const key = (conf.keys[conf.prov] || '').trim();
     const model = (conf.models[conf.prov] || PROVIDERS[conf.prov].model).trim();
     if (!key) throw new Error('설정에서 API 키를 먼저 넣어 주세요.');
+    if (conf.prov === 'vertex' && key.startsWith('{')) throw new Error('서비스 계정 JSON은 쓸 수 없어요. Vertex API 키를 넣어 주세요.');
     let text = '', cut = false, why = '', use = null;
-    if (conf.prov === 'gemini') {
-      const r = await http('POST', `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    if (conf.prov === 'gemini' || conf.prov === 'vertex') {
+      const base = conf.prov === 'vertex' ? 'https://aiplatform.googleapis.com/v1/publishers/google/models/' : 'https://generativelanguage.googleapis.com/v1beta/models/';
+      const r = await http('POST', `${base}${encodeURIComponent(model)}:generateContent`,
         { 'x-goog-api-key': key }, {
           systemInstruction: { parts: [{ text: system }] },
           contents: turns.map(t => ({ role: t.role === 'user' ? 'user' : 'model', parts: [{ text: t.text }] })),
@@ -1735,7 +1739,7 @@ ${MD_CSS}
         <div class="f"><button class="b" data-a="gptok">연결 완료</button></div>`), ''];
       return [`${pick}
         <div class="f"><label for="k">${p.name} API 키</label><input id="k" type="password" data-m="key" autocomplete="off" spellcheck="false" value="${esc(conf.keys[conf.prov])}">
-        <p class="h">이 브라우저에만 저장돼요. 사용료는 이 키로 나가요.</p></div>
+        <p class="h">이 브라우저에만 저장돼요. 사용료는 이 키로 나가요.${conf.prov === 'vertex' ? ' Gemini(AI Studio) 키와 다른 키예요. <a class="k" href="https://console.cloud.google.com/expressmode" target="_blank" rel="noopener noreferrer">Vertex 키 만들기</a>' : ''}</p></div>
         <div class="f"><label for="m">모델</label><input id="m" type="text" data-m="model" spellcheck="false" value="${esc(conf.models[conf.prov] || p.model)}">
         <div class="chips" style="margin:8px 0 0">${p.list.map(m => `<button data-a="model" data-v="${m}" aria-pressed="${m === (conf.models[conf.prov] || p.model)}">${m}</button>`).join('')}</div></div>`, ''];
     },
